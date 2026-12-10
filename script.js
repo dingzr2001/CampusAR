@@ -524,26 +524,27 @@ function currentPhoto() {
 // the markings in one SVG makes them share the same crop at every viewport size.
 const photoMarkings = {
   "1088": {
-    lane: "M255 770 496 770 386 530 316 530Z",
-    lead: "M220 490 316 530 386 530Z",
-    stop: "M310 521 379 521 382 530 310 530Z",
+    lane: "M267 770 510 770 400 530 310 530Z",
+    lead: "M220 490 310 530 400 530Z",
+    stop: "M305 521 393 521 396 530 305 530Z",
     strokeWidth: 7,
     reports: { approach: "M256 570 404 570 382 522 287 522Z" },
   },
   "1089": {
-    lane: "M100 770 285 770 290 670 600 575 600 560 225 599Z",
-    conflict: "M130 610 500 565 600 600 600 682 105 725Z",
+    lane: "M100 770 285 770 290 660 600 566 600 551 214 589Z",
+    conflict: "M165 583 506 553 600 583 600 640 122 675Z",
     strokeWidth: 6,
+    strokeOpacity: .8,
     reports: { approach: "M124 718 466 677 568 593 157 625Z" },
   },
   "1093": {
-    lane: "M255 770 505 770 402 450 330 450Z",
-    arrow: "M283 733 266 765 300 765Z",
-    strokeWidth: 5,
+    lane: "M215 770 500 770 420 450 310 450Z",
+    arrow: "M296 714 280 746 313 746Z",
+    strokeWidth: 0,
     reports: { crossing: "M287 730 490 730 396 474 350 474Z" },
   },
   "1100": {
-    lane: "M60 625 370 625 365 562 455 485 335 485 220 555Z",
+    lane: "M40 625 370 625 365 562 455 485 340 485 320 481 198 516 146 552 90 588Z",
     stop: "M110 563 365 563 367 581 110 581Z",
     strokeWidth: 4,
     reports: { approach: "M110 594 380 594 365 505 200 505Z" },
@@ -551,7 +552,8 @@ const photoMarkings = {
   "1096": {
     lane: "M5 620 418 620 525 470 543 379 245 480Z",
     conflict: "M52 515 339 425 495 500 360 603 78 603Z",
-    strokeWidth: 4,
+    strokeWidth: 7,
+    strokeOpacity: .65,
     reports: {
       crossing: "M52 515 339 425 495 500 360 603 78 603Z",
       exit: "M340 453 530 370 543 412 390 489Z",
@@ -568,11 +570,12 @@ function photoGuidanceSvg(photo) {
   return `<svg class="photo-guidance" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Real junction view with route guidance">
     <image href="./img/web/IMG_${photo}.jpg" width="600" height="800" preserveAspectRatio="none"/>
     ${reported}
-    ${marks.lane ? `<path d="${marks.lane}" fill="#328cf1" fill-opacity=".29" stroke="#348cf1" stroke-width="${marks.strokeWidth || 4}" stroke-linejoin="round"/>` : ""}
+    ${marks.lane ? `<path d="${marks.lane}" fill="#328cf1" fill-opacity=".29"/>` : ""}
     ${marks.lead ? `<path d="${marks.lead}" fill="#328cf1" fill-opacity=".2" stroke="#55b8ff" stroke-width="2"/>` : ""}
     ${marks.arrow ? `<path d="${marks.arrow}" fill="#2778dd" stroke="#fff" stroke-width="2"/>` : ""}
-    ${marks.stop ? `<path d="${marks.stop}" fill="#fff" fill-opacity=".83" stroke="#e92746" stroke-width="3"/>` : ""}
-    ${marks.conflict ? `<path d="${marks.conflict}" fill="#e92746" fill-opacity=".32" stroke="#ec4660" stroke-width="2" stroke-linejoin="round"/>` : ""}
+    ${marks.stop ? `<path d="${marks.stop}" fill="#fff" stroke="#e92746" stroke-width="3"/>` : ""}
+    ${marks.conflict ? `<path d="${marks.conflict}" fill="#e93852" fill-opacity=".34" stroke="#e93852" stroke-width="2" stroke-linejoin="round"/>` : ""}
+    ${marks.lane && marks.strokeWidth ? `<path d="${marks.lane}" fill="none" stroke="#348cf1" stroke-opacity="${marks.strokeOpacity || 1}" stroke-width="${marks.strokeWidth}" stroke-linejoin="round"/>` : ""}
   </svg>`;
 }
 function photoArt() {
@@ -640,10 +643,10 @@ function riderOverlays() {
     `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:76%;left:47%">Bike lane</button>`
   );
   if (state.step === 1) return (
-    `<button type="button" class="overlay photo-label" data-hint="3" style="top:66%;left:2%">Motor lane</button>` +
-    `<button type="button" class="overlay photo-label center" data-hint="3" style="top:81%;left:90%">Motor lane</button>` +
-    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:89%;left:57%">Bike lane</button>` +
-    (photo === "1088" ? `<button type="button" class="overlay marking-label photo-label stop-urgent" data-hint="1" style="top:60%;left:58%">Stop line</button>` : "") +
+    `<button type="button" class="overlay photo-label" data-hint="3" style="top:63%;left:2%">Motor lane</button>` +
+    `<button type="button" class="overlay photo-label center" data-hint="3" style="top:77%;left:88%">Motor lane</button>` +
+    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:86%;left:60%">Bike lane</button>` +
+    (photo === "1088" ? `<button type="button" class="overlay marking-label photo-label stop-urgent" data-hint="1" style="top:58%;left:58%">Stop line</button>` : "") +
     (nearStopLine() ? photoRiskMarker("stop", 73, 63) : "") +
     signalIndicator("rider", "red")
   );

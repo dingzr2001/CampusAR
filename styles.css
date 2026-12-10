@@ -819,6 +819,7 @@ button:focus-visible {
 }
 .scene-overlays .photo-label {
   z-index: 2;
+  white-space: nowrap;
   backdrop-filter: blur(8px);
   background: #fffffff0;
   border-color: #ffffff;
@@ -1286,7 +1287,7 @@ body:not(.driver-mode) .bottom-sheet.is-dragging .sheet-details {
 .post-lane-label {
   position: absolute;
   bottom: 24%;
-  left: 50%;
+  left: 44%;
   transform: translateX(-50%);
   color: #fff;
   font-size: 12px;
