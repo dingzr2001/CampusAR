@@ -1504,6 +1504,13 @@ body:not(.driver-mode) .bottom-sheet:has(.signal-action) .sheet-actions { margin
 .mobile-tools { display: none; }
 .landscape-journey-nav { display: none; }
 
+/* The rail title stays on one line, as in Figma; it may run into the rail padding. */
+.driver-mode .maneuver h3 { white-space: nowrap; overflow-wrap: normal; }
+/* Near the junction the Figma rail puts the advisory first and the maneuver last. */
+@media (min-width: 701px), (orientation: landscape) {
+  .driver-mode.near-junction .sheet-drag-area { order: 2; }
+}
+
 @media (max-width: 700px) {
   .prototype-toolbar { height: 44px; justify-content: flex-start; padding-left: 15px; font-size: 11px; }
   .toolbar-mark, .toolbar-mode { display: none; }

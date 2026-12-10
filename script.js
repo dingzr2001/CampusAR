@@ -553,8 +553,12 @@ const photoMarkings = {
     reports: { approach: "M124 718 466 677 568 593 157 625Z" },
   },
   "1093": {
-    lane: { d: "M215 770 500 770 420 450 310 450Z" },
-    arrow: "M296 714 280 746 313 746Z",
+    // Follows the painted lane: orange centerline on the left, white line on the right.
+    lane: { d: "M303 446 321 446 341 480 360 500 380 540 402 580 450 660 471 700 521 780 533 800 201 800 240 667 261 600 281 540 289 497Z", outline: "#b9b1ad" },
+    edges: [
+      "M301.5 446 303 446 289 497 281 540 261 600 240 667 201 800 172 800 221 667 250 600 273 540 283 497Z",
+      "M320 444 322 444 345 484 365 500 390 540 415 580 464 660 486 700 543 780 558 800 533 800 521 780 471 700 450 660 402 580 380 540 360 500 341 484Z",
+    ],
     reports: { crossing: "M287 730 490 730 396 474 350 474Z" },
   },
   "1102": {
@@ -592,7 +596,28 @@ const photoMarkings = {
       exit: "M340 453 530 370 543 412 390 489Z",
     },
   },
-  "1098": { reports: { exit: "M68 644 380 645 346 405 277 403Z" } },
+  // The Figma frames for 1103 and 1098 carry labels only. These lanes follow the
+  // painted lines in the photo, in the same style as the other scenes.
+  "1103": {
+    lane: { d: "M249 546.5 377 544.5 388 578 402.5 620 413 650 422.5 680 462 800 -4 800 -4 720.5Z", outline: "#b9b1ad" },
+    edges: [
+      "M242 546 248 546 137 622.5 124 622.5Z",
+      "M377 543.5 381 543.5 395 578 411.6 620 423.6 650 436.5 680 485 800 463 800 423.6 680 414 650 403.5 620 389 578Z",
+    ],
+    edgeOpacity: 0.8,
+  },
+  "1098": {
+    lane: {
+      d: "M298 410 321 411 334.5 427 339.5 469 344 520 348.5 562 356 629.5 375 800 -4 800 -4 597 110 525 198.5 469 258.5 437 283 418.5Z",
+      outline: "#b9b1ad",
+    },
+    edges: [
+      "M294 410 297 409.6 282 418 258 436.6 198 468.4 109.5 524.5 85.5 524.5 192 466.6 255 434.5 277.5 419.5Z",
+      "M322 411.5 324.6 411.5 339 424 345.6 451 355 490 364.5 529 373.5 568 385.5 629.5 419 800 376 800 357 629.5 349.5 562 345 520 340.5 469 335.4 427Z",
+    ],
+    edgeOpacity: 0.8,
+    reports: { exit: "M68 644 380 645 346 405 277 403Z" },
+  },
 };
 const photoViewBox = (photo) => (photoMarkings[photo]?.viewBox || "0 0 600 800").split(" ").map(Number);
 function photoGuidanceSvg(photo) {
@@ -612,7 +637,6 @@ function photoGuidanceSvg(photo) {
   <svg ${frame}>
     ${reported}
     ${route(marks.lead)}${route(marks.lane)}
-    ${marks.arrow ? `<path d="${marks.arrow}" fill="#2778dd" stroke="#fff" stroke-width="2"/>` : ""}
     ${(marks.edges || []).map((d) => `<path d="${d}" fill="#318cff" fill-opacity="${marks.edgeOpacity || 1}"${marks.edgeOutline ? ` stroke="${marks.edgeOutline}" stroke-width="1"` : ""}/>`).join("")}
     ${marks.stop ? `<path d="${marks.stop[0]}" fill="#ff6b6b"/><path d="${marks.stop[1]}" fill="#fff8f8"/>` : ""}
     ${marks.conflict ? `<path data-conflict="true" d="${marks.conflict}" fill="#e92746" fill-opacity=".38" stroke="#f0344f" stroke-width="1.15" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>` : ""}
@@ -841,6 +865,7 @@ function render() {
   const driver = state.persona === "driver";
   document.body.classList.toggle("driver-mode", driver);
   document.body.classList.toggle("post-crossing", state.step === 3);
+  document.body.classList.toggle("near-junction", driver && state.step === 0 && state.distance <= NEAR_JUNCTION_METERS);
   setText("flow-description", driver
     ? "Demo storyboard — no live location, camera, or signal data. Stop before using Next scene (demo); never tap while driving. In the intended product, scenes advance automatically. If tracking is uncertain, rely on the road and use map guidance when safe. Obey the real traffic signal and yield as required."
     : "Demo storyboard — no live location, camera, or signal data. Use Next scene (demo) only while stationary. In the intended product, scenes advance automatically; if tracking is uncertain, stop and use map guidance. Obey the real traffic signal and yield to people and vehicles.");
