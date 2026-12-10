@@ -520,33 +520,63 @@ function currentPhoto() {
   if (state.step === 1) return "1100";
   return state.step === 3 ? "1098" : "1096";
 }
-function photoGuidanceSvg() {
-  if (state.step === 3) return state.persona === "rider"
-    ? '<svg class="photo-guidance" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M27 100 69 100 55 57 44 57Z" fill="#328cf1" fill-opacity=".29" stroke="#55b8ff" stroke-width="1"/><path d="M48 100 49 58" fill="none" stroke="#348cf1" stroke-width="1.3" stroke-dasharray="2 1.5"/><path d="M47 99 50 95 53 99Z" fill="#2778dd" stroke="#fff" stroke-width=".35"/></svg>'
-    : "";
-  const driver = state.persona === "driver";
-  const lane = driver
-    ? state.step === 2
-      ? '<path d="M0 100 67 100 82 75 95 48 87 44 48 72Z" fill="#328cf1" fill-opacity=".26" stroke="#55b8ff" stroke-width="1"/><path d="M5 100 49 74 92 46" fill="none" stroke="#348cf1" stroke-width="1.4" stroke-dasharray="2 1.5"/>'
-      : '<path d="M23 100 76 100 63 59 55 59Z" fill="#328cf1" fill-opacity=".26" stroke="#55b8ff" stroke-width=".9"/><path d="M49 100 59 59" fill="none" stroke="#348cf1" stroke-width="1.3" stroke-dasharray="2 1.5"/>'
-    : state.step === 2
-      ? '<path d="M17 100 46 100 55 80 99 70 99 76 59 86 49 100Z" fill="#328cf1" fill-opacity=".27" stroke="#55b8ff" stroke-width="1"/><path d="M31 100 57 82 98 73" fill="none" stroke="#348cf1" stroke-width="1.3" stroke-dasharray="2 1.5"/>'
-      : '<path d="M21 100 62 100 57 61 48 61Z" fill="#328cf1" fill-opacity=".27" stroke="#55b8ff" stroke-width="1"/><path d="M42 100 52 61" fill="none" stroke="#348cf1" stroke-width="1.3" stroke-dasharray="2 1.5"/>';
-  const stop = state.step === 1
-    ? driver
-      ? '<path d="M21 87 72 87 70 90 18 90Z" fill="#fff" stroke="#e92746" stroke-width=".9"/>'
-      : '<path d="M37 72 64 72 64 74 36 74Z" fill="#fff" stroke="#e92746" stroke-width=".9"/>'
-    : "";
-  const conflict = state.step === 2
-    ? driver
-      ? '<path d="M7 100 78 100 83 78 61 61 33 72Z" fill="#e92746" fill-opacity=".34" stroke="#ec4660" stroke-width="1.1"/>'
-      : '<path d="M16 100 81 100 98 74 61 76 34 84Z" fill="#e92746" fill-opacity=".32" stroke="#ec4660" stroke-width="1.1"/>'
-    : "";
-  return `<svg class="photo-guidance" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lane}${stop}${conflict}</svg>`;
+// Coordinates are measured on the whole 600 × 800 photo. Keeping the image and
+// the markings in one SVG makes them share the same crop at every viewport size.
+const photoMarkings = {
+  "1088": {
+    lane: "M111 800 468 800 363 532 249 532Z",
+    center: "M290 800 307 537",
+    stop: "M245 522 359 518 364 527 246 532Z",
+    reports: { approach: "M195 546 379 530 357 494 222 500Z" },
+  },
+  "1089": {
+    lane: "M0 800 271 800 307 591 130 591Z",
+    center: "M138 800 222 595",
+    conflict: "M16 680 280 620 570 555 600 594 311 665 0 733Z",
+    reports: { approach: "M51 703 319 655 385 613 97 624Z" },
+  },
+  "1093": {
+    lane: "M0 800 505 800 359 440 298 440Z",
+    center: "M251 800 329 444",
+    arrow: "M320 499 309 516 330 511 337 521 341 492Z",
+    reports: { crossing: "M60 718 447 713 363 472 276 472Z" },
+  },
+  "1100": {
+    lane: "M0 800 438 800 337 574 0 582Z",
+    center: "M200 800 169 586",
+    stop: "M0 570 344 563 346 577 0 584Z",
+    reports: { approach: "M0 585 350 579 344 491 0 508Z" },
+  },
+  "1096": {
+    lane: "M0 651 350 651 600 444 600 376 325 470 140 540Z",
+    center: "M0 628 Q235 471 586 393",
+    conflict: "M20 659 112 519 375 430 504 475 320 558 286 683Z",
+    reports: {
+      crossing: "M23 664 98 519 398 418 501 480 290 576 278 686Z",
+      exit: "M332 479 581 374 600 421 408 511Z",
+    },
+  },
+  "1098": { reports: { exit: "M68 644 380 645 346 405 277 403Z" } },
+};
+function photoGuidanceSvg(photo) {
+  const marks = photoMarkings[photo] || {};
+  const reported = Object.entries(marks.reports || {})
+    .filter(([id]) => hasReport(id))
+    .map(([id, d]) => `<path class="reported-photo-zone" d="${d}" role="img" aria-label="Reported ${escapeHtml(reportRegions.find((region) => region.id === id).label)}"/>`)
+    .join("");
+  return `<svg class="photo-guidance" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Real junction view with route guidance">
+    <image href="./img/web/IMG_${photo}.jpg" width="600" height="800" preserveAspectRatio="none"/>
+    ${reported}
+    ${marks.lane ? `<path d="${marks.lane}" fill="#328cf1" fill-opacity=".29" stroke="#55b8ff" stroke-width="3" stroke-linejoin="round"/>` : ""}
+    ${marks.center ? `<path d="${marks.center}" fill="none" stroke="#348cf1" stroke-width="4" stroke-dasharray="11 9"/>` : ""}
+    ${marks.arrow ? `<path d="${marks.arrow}" fill="#2778dd" stroke="#fff" stroke-width="2"/>` : ""}
+    ${marks.stop ? `<path d="${marks.stop}" fill="#fff" fill-opacity=".83" stroke="#e92746" stroke-width="3"/>` : ""}
+    ${marks.conflict ? `<path d="${marks.conflict}" fill="#e92746" fill-opacity=".32" stroke="#ec4660" stroke-width="3" stroke-linejoin="round"/>` : ""}
+  </svg>`;
 }
 function photoArt() {
   const photo = currentPhoto();
-  return `<div class="photo-scene"><img class="ar-photo ar-photo-${photo}" src="./img/web/IMG_${photo}.jpg" alt="Real junction view at this journey stage" />${photoGuidanceSvg()}</div>`;
+  return `<div class="photo-scene">${photoGuidanceSvg(photo)}</div>`;
 }
 function driverLaneArt() {
   return `<svg class="driver-lane-art" viewBox="0 0 500 360" preserveAspectRatio="none" role="img" aria-label="Right-turn lane AR guidance on a dark simulated view">
@@ -603,25 +633,10 @@ function driverRiskMarker(kind, x, z, offsetX = 0, offsetY = 0) {
 function photoRiskMarker(kind, left, top) {
   return `<span class="risk-marker ${kind}" style="left:${left}%;top:${top}%" aria-hidden="true">!</span>`;
 }
-function photoReportOverlays(photo) {
-  const zones = {
-    "1088": { approach: [37, 54, 31, 9] },
-    "1089": { approach: [35, 55, 37, 12] },
-    "1093": { crossing: [18, 57, 56, 19] },
-    "1100": { approach: [31, 59, 44, 12] },
-    "1096": { crossing: [17, 51, 49, 25], exit: [46, 50, 34, 18] },
-    "1098": { exit: [27, 58, 49, 20] },
-  };
-  return Object.entries(zones[photo] || {})
-    .filter(([id]) => hasReport(id))
-    .map(([id, [left, top, width, height]]) => `<span class="reported-photo-zone" role="img" aria-label="Reported ${escapeHtml(reportRegions.find((region) => region.id === id).label)}" style="left:${left}%;top:${top}%;width:${width}%;height:${height}%"></span>`)
-    .join("");
-}
 function riderOverlays() {
   const photo = currentPhoto();
   if (state.step === 0) return (
-    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:76%;left:47%">Bike lane</button>` +
-    photoReportOverlays(photo)
+    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:76%;left:47%">Bike lane</button>`
   );
   if (state.step === 1) return (
     `<button type="button" class="overlay photo-label" data-hint="3" style="top:66%;left:2%">Motor lane</button>` +
@@ -629,18 +644,18 @@ function riderOverlays() {
     `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:89%;left:57%">Bike lane</button>` +
     (photo === "1088" ? `<button type="button" class="overlay marking-label photo-label stop-urgent" data-hint="1" style="top:60%;left:58%">Stop line</button>` : "") +
     (nearStopLine() ? photoRiskMarker("stop", 73, 63) : "") +
-    signalIndicator("rider", "red") + photoReportOverlays(photo)
+    signalIndicator("rider", "red")
   );
-  if (state.step === 3) return photoReportOverlays(photo);
+  if (state.step === 3) return "";
   return (
     `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:91%;left:31%">Bike crossing</button>` +
     (nearConflict() ? `<button type="button" class="overlay danger photo-label" data-hint="1" style="top:75%;left:63%">Conflict zone<small>Yield to turning traffic</small></button>${photoRiskMarker("conflict", 55, 81)}` : "") +
-    signalIndicator("rider", "green") + photoReportOverlays(photo)
+    signalIndicator("rider", "green")
   );
 }
 function driverOverlays() {
   const photo = currentPhoto();
-  if (state.step === 3) return '<span class="post-lane-label">Exit lane</span>' + photoReportOverlays(photo);
+  if (state.step === 3) return '<span class="post-lane-label">Exit lane</span>';
   if (state.step === 0)
     return (
       `<button type="button" class="overlay initial-overlay center" data-hint="0" style="top:65%;left:10%">Left-turn lane</button><button type="button" class="overlay initial-overlay lane-label center" data-hint="1" style="top:79%;left:49%">Right-turn lane</button><button type="button" class="overlay initial-overlay center" data-hint="2" style="top:79%;left:82%">Bike lane</button><button type="button" class="overlay initial-overlay stop-urgent center" data-hint="1" style="top:31%;left:61%">Stop line</button>`
@@ -652,7 +667,7 @@ function driverOverlays() {
         : "") +
       (nearStopLine() ? photoRiskMarker("stop", 29, 80) : "") +
       `<button type="button" class="overlay photo-label center" data-hint="2" style="top:70%;left:85%">Exit crosswalk</button>` +
-      signalIndicator("driver", "red") + photoReportOverlays(photo)
+      signalIndicator("driver", "red")
     );
   }
   return (
@@ -661,7 +676,7 @@ function driverOverlays() {
       : "") +
     (nearConflict() ? photoRiskMarker("conflict", 21, 59) : "") +
     `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:77%;left:16%">Bike crossing</button>` +
-    signalIndicator("driver", "green") + photoReportOverlays(photo)
+    signalIndicator("driver", "green")
   );
 }
 function resetJourney(persona = state.persona) {
