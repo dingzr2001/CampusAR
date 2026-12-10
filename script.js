@@ -524,36 +524,37 @@ function currentPhoto() {
 // the markings in one SVG makes them share the same crop at every viewport size.
 const photoMarkings = {
   "1088": {
-    lane: "M111 800 468 800 363 532 249 532Z",
-    center: "M290 800 307 537",
-    stop: "M245 522 359 518 364 527 246 532Z",
-    reports: { approach: "M195 546 379 530 357 494 222 500Z" },
+    lane: "M255 770 496 770 386 530 316 530Z",
+    lead: "M220 490 316 530 386 530Z",
+    stop: "M310 521 379 521 382 530 310 530Z",
+    strokeWidth: 7,
+    reports: { approach: "M256 570 404 570 382 522 287 522Z" },
   },
   "1089": {
-    lane: "M0 800 271 800 307 591 130 591Z",
-    center: "M138 800 222 595",
-    conflict: "M16 680 280 620 570 555 600 594 311 665 0 733Z",
-    reports: { approach: "M51 703 319 655 385 613 97 624Z" },
+    lane: "M100 770 285 770 290 670 600 575 600 560 225 599Z",
+    conflict: "M130 610 500 565 600 600 600 682 105 725Z",
+    strokeWidth: 6,
+    reports: { approach: "M124 718 466 677 568 593 157 625Z" },
   },
   "1093": {
-    lane: "M0 800 505 800 359 440 298 440Z",
-    center: "M251 800 329 444",
-    arrow: "M320 499 309 516 330 511 337 521 341 492Z",
-    reports: { crossing: "M60 718 447 713 363 472 276 472Z" },
+    lane: "M255 770 505 770 402 450 330 450Z",
+    arrow: "M283 733 266 765 300 765Z",
+    strokeWidth: 5,
+    reports: { crossing: "M287 730 490 730 396 474 350 474Z" },
   },
   "1100": {
-    lane: "M0 800 438 800 337 574 0 582Z",
-    center: "M200 800 169 586",
-    stop: "M0 570 344 563 346 577 0 584Z",
-    reports: { approach: "M0 585 350 579 344 491 0 508Z" },
+    lane: "M60 625 370 625 365 562 455 485 335 485 220 555Z",
+    stop: "M110 563 365 563 367 581 110 581Z",
+    strokeWidth: 4,
+    reports: { approach: "M110 594 380 594 365 505 200 505Z" },
   },
   "1096": {
-    lane: "M0 651 350 651 600 444 600 376 325 470 140 540Z",
-    center: "M0 628 Q235 471 586 393",
-    conflict: "M20 659 112 519 375 430 504 475 320 558 286 683Z",
+    lane: "M5 620 418 620 525 470 543 379 245 480Z",
+    conflict: "M52 515 339 425 495 500 360 603 78 603Z",
+    strokeWidth: 4,
     reports: {
-      crossing: "M23 664 98 519 398 418 501 480 290 576 278 686Z",
-      exit: "M332 479 581 374 600 421 408 511Z",
+      crossing: "M52 515 339 425 495 500 360 603 78 603Z",
+      exit: "M340 453 530 370 543 412 390 489Z",
     },
   },
   "1098": { reports: { exit: "M68 644 380 645 346 405 277 403Z" } },
@@ -567,11 +568,11 @@ function photoGuidanceSvg(photo) {
   return `<svg class="photo-guidance" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Real junction view with route guidance">
     <image href="./img/web/IMG_${photo}.jpg" width="600" height="800" preserveAspectRatio="none"/>
     ${reported}
-    ${marks.lane ? `<path d="${marks.lane}" fill="#328cf1" fill-opacity=".29" stroke="#55b8ff" stroke-width="3" stroke-linejoin="round"/>` : ""}
-    ${marks.center ? `<path d="${marks.center}" fill="none" stroke="#348cf1" stroke-width="4" stroke-dasharray="11 9"/>` : ""}
+    ${marks.lane ? `<path d="${marks.lane}" fill="#328cf1" fill-opacity=".29" stroke="#348cf1" stroke-width="${marks.strokeWidth || 4}" stroke-linejoin="round"/>` : ""}
+    ${marks.lead ? `<path d="${marks.lead}" fill="#328cf1" fill-opacity=".2" stroke="#55b8ff" stroke-width="2"/>` : ""}
     ${marks.arrow ? `<path d="${marks.arrow}" fill="#2778dd" stroke="#fff" stroke-width="2"/>` : ""}
     ${marks.stop ? `<path d="${marks.stop}" fill="#fff" fill-opacity=".83" stroke="#e92746" stroke-width="3"/>` : ""}
-    ${marks.conflict ? `<path d="${marks.conflict}" fill="#e92746" fill-opacity=".32" stroke="#ec4660" stroke-width="3" stroke-linejoin="round"/>` : ""}
+    ${marks.conflict ? `<path d="${marks.conflict}" fill="#e92746" fill-opacity=".32" stroke="#ec4660" stroke-width="2" stroke-linejoin="round"/>` : ""}
   </svg>`;
 }
 function photoArt() {
