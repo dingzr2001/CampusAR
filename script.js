@@ -83,7 +83,8 @@ const $ = (id) => document.getElementById(id);
 const setText = (id, value) => {
   $(id).textContent = value;
 };
-const STOP_WARNING_METERS = { rider: 10, driver: 20 };
+const STOP_WARNING_METERS = { rider: 10, driver: 10 };
+const NEAR_JUNCTION_METERS = 20;
 const REPORT_STORAGE_KEY = "campus-ar-conflict-reports-v1";
 // Each named junction area has a map footprint and one world rectangle. Both AR
 // cameras project that same world rectangle, so reports remain at the same place.
@@ -503,7 +504,7 @@ const art = {
   map: mapArt,
   riderWait: photoArt,
   riderGo: photoArt,
-  driverLane: driverLaneArt,
+  driverLane: photoArt,
   driverRed: photoArt,
   driverGo: photoArt,
 };
@@ -516,82 +517,147 @@ function currentPhoto() {
     if (state.step === 1) return "1088";
     return state.step === 2 ? "1089" : "1093";
   }
-  if (state.step === 0) return state.distance > 20 ? "1102" : "1103";
+  if (state.step === 0) return state.distance > NEAR_JUNCTION_METERS ? "1102" : "1103";
   if (state.step === 1) return "1100";
   return state.step === 3 ? "1098" : "1096";
 }
-// Coordinates are measured on the whole 600 × 800 photo. Keeping the image and
-// the markings in one SVG makes them share the same crop at every viewport size.
+// Coordinates are measured on the whole 600 × 800 photo, read off the Figma frames
+// after registering each frame against its source photo. Keeping the image and the
+// markings in one SVG makes them share the same crop at every viewport size.
+// Shapes: lane/lead = translucent route fill, edges = solid lane borders that widen
+// toward the viewer, stop = [red outer, white inner], conflict = red zone.
 const photoMarkings = {
   "1088": {
-    lane: "M267 770 510 770 400 530 310 530Z",
-    lead: "M220 490 310 530 400 530Z",
-    stop: "M305 521 393 521 396 530 305 530Z",
-    strokeWidth: 7,
+    lead: { d: "M223.5 477 237.5 477 290 498.2 261 498.6Z", outline: "#b9b1ad", opacity: 0.42 },
+    lane: { d: "M327.5 537.5 370 537.5 494.6 800 255.1 800Z", outline: "#b9b1ad" },
+    edges: [
+      "M216 474.5 219 474.5 250 490.5 280 507 313 525.5 310 529 280 511 250 494Z",
+      "M237 475.5 241 475.5 290 494.5 328 509 360 521.2 356 521.6 328 511.3 290 496.8Z",
+      "M316.8 537 326 537 254.5 800 236.6 800Z",
+      "M376 538 383.5 538 532.2 800 495.7 800Z",
+    ],
+    stop: ["M314.5 523 361.5 523 374.5 534.7 310.5 534.7Z", "M316 526.2 359.5 526.2 365 531.3 314.2 531.3Z"],
     reports: { approach: "M256 570 404 570 382 522 287 522Z" },
   },
   "1089": {
-    lane: "M100 770 285 770 290 660 600 566 600 551 214 589Z",
-    conflict: "M165 583 506 553 600 583 600 640 122 675Z",
-    strokeWidth: 6,
-    strokeOpacity: .8,
+    lead: { d: "M308 574 504 533.8 533 533.8 432 554.5 359 571.5 343 574.5Z", outline: "#5db4ff" },
+    lane: { d: "M222.5 594.8 290.5 594.8 275.6 800 82 800Z", outline: "#5db4ff" },
+    edges: [
+      "M216 589.6 273 577 341 562.6 409 549 484 534.2 497 533 484 537.2 409 553 341 566.8 273 581.2 218 593Z",
+      "M293 590 314 586.3 350 578.9 386 569 409 563.4 488 544 533 533.5 531 535.5 488 546.2 409 566 386 571.8 350 582 314 589.6 291 592.6Z",
+      "M213.5 595 217.5 595 82 800 61 800Z",
+      "M292 596 302 596 297 800 279.2 800Z",
+    ],
+    edgeOutline: "#c2b4ac",
+    conflict: "M152.5 603 499 552 520 622 120.5 674.5Z",
     reports: { approach: "M124 718 466 677 568 593 157 625Z" },
   },
   "1093": {
-    lane: "M215 770 500 770 420 450 310 450Z",
+    lane: { d: "M215 770 500 770 420 450 310 450Z" },
     arrow: "M296 714 280 746 313 746Z",
-    strokeWidth: 0,
     reports: { crossing: "M287 730 490 730 396 474 350 474Z" },
   },
+  "1102": {
+    // This frame is cropped lower than the others so the stop line stays in view.
+    viewBox: "0 230 600 570",
+    lane: { d: "M288 495 356 492.8 427.6 800 -4 800 -4 712Z", outline: "#b9b1ad" },
+    edges: ["M285 491.8 291 491.8 236.5 531.6 229 531.6Z", "M356.5 487.5 360 487.5 477.9 800 431.3 800Z"],
+    edgeOpacity: 0.8,
+    stop: ["M297 488 352.5 486.6 356.5 492.6 285.5 494.6Z", "M296 490.7 351.8 489.1 351.8 490 296 491.8Z"],
+  },
   "1100": {
-    lane: "M40 625 370 625 365 562 455 485 340 485 320 481 198 516 146 552 90 588Z",
-    stop: "M110 563 365 563 367 581 110 581Z",
-    strokeWidth: 4,
+    lane: {
+      d: "M142.8 557.5 155.6 548 200 515.5 219.6 506.8 253 497 322 483.8 404.6 479 455 476.9 477 480.4 448.6 482.5 420.8 486.6 390 492.5 368 500 338.6 513.7 343.5 555.8Z",
+      outline: "#5db4ff",
+    },
+    edges: [
+      "M-4 653 59 608 130 558 139.6 550 152.4 542.8 190.8 516.4 217 504.4 251.6 494 320.4 480 370 478 404.6 476.5 466 473.8 475 475 450 476.2 370 480.2 320.4 482.4 253 496.6 219.6 506.6 200 516 155.6 548.4 130 566 75 608 -4 670Z",
+      "M338.6 513.7 360 501.3 368 498.6 390 491.5 420.8 485.6 448.6 481.4 477 480.2 477 481.6 448.6 484 420.8 489.2 391.4 495.2 368 501.6 346 512.7 356.2 555.6 345.2 555.6 340.4 514Z",
+    ],
+    edgeOpacity: 0.88,
+    stop: ["M140 559.3 358 555.6 364.7 577.2 111 581.8Z", "M141.2 561.5 356.9 557.7 362 575.1 117.7 578.8Z"],
     reports: { approach: "M110 594 380 594 365 505 200 505Z" },
   },
   "1096": {
-    lane: "M5 620 418 620 525 470 543 379 245 480Z",
-    conflict: "M52 515 339 425 495 500 360 603 78 603Z",
-    strokeWidth: 7,
-    strokeOpacity: .65,
+    lane: {
+      d: "M536.8 377 460 400.6 340 444.6 240 483 160 520.5 129 537.5 99 554 58 581 -4 625 -4 804 269 804 520.6 462.4Z",
+      outline: "#b9b1ad",
+    },
+    edges: [
+      "M536 375.4 460 396 340 436.2 240 469.5 160 505.2 129 519.8 96 537 58 561.8 -4 608.3 -4 624.5 26 603.3 58 580.5 99 553.5 129 537 160 520 240 482.5 340 444.2 460 400.2 537 376.8Z",
+    ],
+    conflict: "M51.4 507.7 335.2 420.1 490.6 493 355.9 598 76.9 598Z",
     reports: {
-      crossing: "M52 515 339 425 495 500 360 603 78 603Z",
+      crossing: "M51.4 507.7 335.2 420.1 490.6 493 355.9 598 76.9 598Z",
       exit: "M340 453 530 370 543 412 390 489Z",
     },
   },
   "1098": { reports: { exit: "M68 644 380 645 346 405 277 403Z" } },
 };
+const photoViewBox = (photo) => (photoMarkings[photo]?.viewBox || "0 0 600 800").split(" ").map(Number);
 function photoGuidanceSvg(photo) {
   const marks = photoMarkings[photo] || {};
   const reported = Object.entries(marks.reports || {})
     .filter(([id]) => hasReport(id))
     .map(([id, d]) => `<path class="reported-photo-zone" d="${d}" role="img" aria-label="Reported ${escapeHtml(reportRegions.find((region) => region.id === id).label)}"/>`)
     .join("");
-  return `<svg class="photo-guidance" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Real junction view with route guidance">
-    <image href="./img/web/IMG_${photo}.jpg" width="600" height="800" preserveAspectRatio="none"/>
+  const route = (shape) =>
+    shape
+      ? `<path d="${shape.d}" fill="#2778dd" fill-opacity="${shape.opacity || 0.31}"${shape.outline ? ` stroke="${shape.outline}" stroke-width="1.2"` : ""}/>`
+      : "";
+  const frame = `class="photo-guidance" viewBox="${photoViewBox(photo).join(" ")}" preserveAspectRatio="xMidYMid slice"`;
+  // The shade darkens only the photo; markings above it keep their Figma colors.
+  return `<svg ${frame} role="img" aria-label="Real junction view with route guidance"><image href="./img/web/IMG_${photo}.jpg" width="600" height="800" preserveAspectRatio="none"/></svg>
+  <div class="scene-shade"></div>
+  <svg ${frame}>
     ${reported}
-    ${marks.lane ? `<path d="${marks.lane}" fill="#328cf1" fill-opacity=".29"/>` : ""}
-    ${marks.lead ? `<path d="${marks.lead}" fill="#328cf1" fill-opacity=".2" stroke="#55b8ff" stroke-width="2"/>` : ""}
+    ${route(marks.lead)}${route(marks.lane)}
     ${marks.arrow ? `<path d="${marks.arrow}" fill="#2778dd" stroke="#fff" stroke-width="2"/>` : ""}
-    ${marks.stop ? `<path d="${marks.stop}" fill="#fff" stroke="#e92746" stroke-width="3"/>` : ""}
-    ${marks.conflict ? `<path d="${marks.conflict}" fill="#e93852" fill-opacity=".34" stroke="#e93852" stroke-width="2" stroke-linejoin="round"/>` : ""}
-    ${marks.lane && marks.strokeWidth ? `<path d="${marks.lane}" fill="none" stroke="#348cf1" stroke-opacity="${marks.strokeOpacity || 1}" stroke-width="${marks.strokeWidth}" stroke-linejoin="round"/>` : ""}
+    ${(marks.edges || []).map((d) => `<path d="${d}" fill="#318cff" fill-opacity="${marks.edgeOpacity || 1}"${marks.edgeOutline ? ` stroke="${marks.edgeOutline}" stroke-width="1"` : ""}/>`).join("")}
+    ${marks.stop ? `<path d="${marks.stop[0]}" fill="#ff6b6b"/><path d="${marks.stop[1]}" fill="#fff8f8"/>` : ""}
+    ${marks.conflict ? `<path data-conflict="true" d="${marks.conflict}" fill="#e92746" fill-opacity=".38" stroke="#f0344f" stroke-width="1.15" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>` : ""}
   </svg>`;
 }
 function photoArt() {
   const photo = currentPhoto();
   return `<div class="photo-scene">${photoGuidanceSvg(photo)}</div>`;
 }
-function driverLaneArt() {
-  return `<svg class="driver-lane-art" viewBox="0 0 500 360" preserveAspectRatio="none" role="img" aria-label="Right-turn lane AR guidance on a dark simulated view">
-    <rect width="500" height="360" fill="#111318"/>
-    <path d="M0 360 340 360 293 159 243 159Z" fill="#1b355b" fill-opacity=".82" stroke="#81919d" stroke-width="1.3"/>
-    <path d="M340 360 372 360 306 159 293 159Z" fill="#2778dd" fill-opacity=".82"/>
-    <path d="M243 159h50" stroke="#fff" stroke-width="4"/><path d="M243 156h50" stroke="#e92746" stroke-width="2"/>
-  </svg>`;
+// Overlays are anchored by their center in photo coordinates, so they stay on the
+// marking they name when the scene is cropped or resized.
+const anchor = (x, y) => `data-anchor="${x},${y}"`;
+function photoLabel(text, x, y, hint, className = "") {
+  return `<button type="button" class="overlay photo-label ${className}" data-hint="${hint}" ${anchor(x, y)}>${text}</button>`;
 }
-function signalIndicator(persona, signal) {
-  return `<span class="signal-badge ${persona}-signal-${signal}">SIM</span><span class="signal-icon ${persona}-light-${signal}" aria-label="Simulated ${signal} signal"><i></i><i></i></span>`;
+function placeOverlays() {
+  const scene = $("scene");
+  const driver = state.persona === "driver";
+  const { clientWidth: width, clientHeight: height } = scene;
+  const [boxX, boxY, boxWidth, boxHeight] = photoViewBox(currentPhoto());
+  const scale = Math.max(width / boxWidth, height / boxHeight);
+  // Overlays are sized for the Figma frames. When the photo is drawn smaller than
+  // there, shrink them a little so neighbors do not collide.
+  const size = Math.max(0.85, Math.min(1, scale / (driver ? 0.83 : 0.57)));
+  // Stay clear of the red risk frame and of the sheet's overlap with the photo.
+  const inset = scene.offsetLeft === 0 ? 8 : 0;
+  const bottom = height - (driver ? 8 : 20);
+  scene.style.setProperty("--overlay-size", size);
+  scene.querySelectorAll("[data-anchor]").forEach((element) => {
+    const [x, y] = element.dataset.anchor.split(",").map(Number);
+    // The signal shares the badge's width so the pair stays stacked at an edge.
+    const halfWidth = (Math.max(element.offsetWidth, 47) * size) / 2 + inset;
+    const halfHeight = (element.offsetHeight * size) / 2;
+    const left = width / 2 + (x - boxX - boxWidth / 2) * scale;
+    const top = height / 2 + (y - boxY - boxHeight / 2) * scale;
+    element.style.left = `${Math.max(halfWidth, Math.min(width - halfWidth, left))}px`;
+    // On short, wide screens the crop would push the signal under the scene pill.
+    const minTop = element.matches(".signal-badge") ? 48 : element.matches(".signal-icon") ? 88 : 0;
+    element.style.top = `${Math.max(minTop, Math.min(bottom - halfHeight, top))}px`;
+  });
+}
+const SIM_SEGMENTS =
+  "M1.5 1.1H8.5M1.1 2.2V8.2M2 9.1H7.6M8.3 10.2V16.2M.8 17.1H7.6M19 1.5V8.2M19 10.2V17M28.8 2V8.2M28.8 10.2V17M38.2 2V8.2M38.2 10.2V17M30.4 2.4 32.8 7.8M36.6 2.4 34.2 7.8";
+function signalIndicator(signal, badge, light) {
+  return `<span class="signal-icon signal-${signal}" ${anchor(...light)} role="img" aria-label="Simulated ${signal} signal"><i></i><i></i></span><span class="signal-badge signal-${signal}" ${anchor(...badge)} role="img" aria-label="Simulated"><svg viewBox="0 0 40 18.5" aria-hidden="true"><path d="${SIM_SEGMENTS}" fill="none" stroke="currentColor" stroke-width="1.9"/></svg></span>`;
 }
 function driverFallbackMap() {
   return `<svg class="fallback-map" viewBox="0 0 520 350" role="img" aria-label="Map of the right-turn route and exit crosswalk">
@@ -634,54 +700,49 @@ function driverRiskMarker(kind, x, z, offsetX = 0, offsetY = 0) {
   const [screenX, screenY] = driverPoint(local);
   return riskMarker(kind, screenX + offsetX, screenY + offsetY, 520, 350);
 }
-function photoRiskMarker(kind, left, top) {
-  return `<span class="risk-marker ${kind}" style="left:${left}%;top:${top}%" aria-hidden="true">!</span>`;
+function photoRiskMarker(kind, x, y) {
+  return `<span class="risk-marker ${kind}" ${anchor(x, y)} aria-hidden="true"><svg viewBox="0 0 31 31"><path d="M13.5 7.6h4l-.5 10.6h-3z"/><circle cx="15.5" cy="22" r="2.2"/></svg></span>`;
 }
 function riderOverlays() {
-  const photo = currentPhoto();
-  if (state.step === 0) return (
-    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:76%;left:47%">Bike lane</button>`
-  );
   if (state.step === 1) return (
-    `<button type="button" class="overlay photo-label" data-hint="3" style="top:63%;left:2%">Motor lane</button>` +
-    `<button type="button" class="overlay photo-label center" data-hint="3" style="top:77%;left:88%">Motor lane</button>` +
-    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:86%;left:60%">Bike lane</button>` +
-    (photo === "1088" ? `<button type="button" class="overlay marking-label photo-label stop-urgent" data-hint="1" style="top:58%;left:58%">Stop line</button>` : "") +
-    (nearStopLine() ? photoRiskMarker("stop", 73, 63) : "") +
-    signalIndicator("rider", "red")
+    photoLabel("Motor lane", 84.3, 518.3, 3, "compact") +
+    photoLabel("Motor lane", 525.5, 633.2, 3, "compact") +
+    photoLabel("Bike lane", 367, 694.3, 2, "lane-label rider-lane") +
+    photoLabel("Stop line", 348.6, 484.9, 1, "stop-urgent") +
+    photoRiskMarker("stop", 447, 484) +
+    signalIndicator("red", [169.8, 341], [169.8, 424.6])
   );
-  if (state.step === 3) return "";
-  return (
-    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:91%;left:31%">Bike crossing</button>` +
-    (nearConflict() ? `<button type="button" class="overlay danger photo-label" data-hint="1" style="top:75%;left:63%">Conflict zone<small>Yield to turning traffic</small></button>${photoRiskMarker("conflict", 55, 81)}` : "") +
-    signalIndicator("rider", "green")
+  if (state.step === 2) return (
+    photoLabel("Bike crossing", 217, 706.5, 2, "lane-label rider-lane compact") +
+    photoLabel("Conflict zone<small>Yield to turning traffic</small>", 482, 610.8, 1, "danger") +
+    photoRiskMarker("conflict", 338, 609.9) +
+    signalIndicator("green", [65.6, 323.7], [65, 417.6])
   );
+  return "";
 }
 function driverOverlays() {
-  const photo = currentPhoto();
-  if (state.step === 3) return '<span class="post-lane-label">Exit lane</span>';
   if (state.step === 0)
-    return (
-      `<button type="button" class="overlay initial-overlay center" data-hint="0" style="top:65%;left:10%">Left-turn lane</button><button type="button" class="overlay initial-overlay lane-label center" data-hint="1" style="top:79%;left:49%">Right-turn lane</button><button type="button" class="overlay initial-overlay center" data-hint="2" style="top:79%;left:82%">Bike lane</button><button type="button" class="overlay initial-overlay stop-urgent center" data-hint="1" style="top:31%;left:61%">Stop line</button>`
-    );
-  if (state.step === 1) {
-    return (
-      (state.distance >= 0
-        ? `<button type="button" class="overlay marking-label photo-label stop-urgent" data-hint="1" style="top:77%;left:40%">Stop line</button>`
-        : "") +
-      (nearStopLine() ? photoRiskMarker("stop", 29, 80) : "") +
-      `<button type="button" class="overlay photo-label center" data-hint="2" style="top:70%;left:85%">Exit crosswalk</button>` +
-      signalIndicator("driver", "red")
-    );
-  }
-  return (
-    (nearConflict()
-      ? `<button type="button" class="overlay danger photo-label" data-hint="1" style="top:53%;left:26%">Conflict zone<small>Yield at crosswalk</small></button>`
-      : "") +
-    (nearConflict() ? photoRiskMarker("conflict", 21, 59) : "") +
-    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:77%;left:16%">Bike crossing</button>` +
-    signalIndicator("driver", "green")
+    return currentPhoto() === "1102"
+      ? photoLabel("Left-turn lane", 63.7, 599.6, 0) +
+          photoLabel("Right-turn lane", 300.1, 657.2, 1, "lane-label") +
+          photoLabel("Bike lane", 488.9, 657.2, 2) +
+          photoLabel("Stop line", 364.7, 454.3, 3, "stop-urgent")
+      : photoLabel("Through lane", 108.3, 575.7, 0) +
+          photoLabel("Right-turn lane", 314.7, 580.2, 1, "lane-label") +
+          photoLabel("Bike lane", 517.7, 575.7, 2);
+  if (state.step === 1) return (
+    photoLabel("Stop line", 241.5, 535.3, 1, "stop-urgent") +
+    photoRiskMarker("stop", 173.5, 535) +
+    photoLabel("Exit crosswalk", 516.5, 497.2, 2, "compact") +
+    signalIndicator("red", [290.5, 324.3], [293.9, 377.5])
   );
+  if (state.step === 2) return (
+    photoLabel("Conflict zone<small>Yield at crosswalk</small>", 213.7, 436, 1, "danger") +
+    photoRiskMarker("conflict", 126.7, 435.1) +
+    photoLabel("Bike crossing", 98.8, 534.3, 2, "lane-label") +
+    signalIndicator("green", [29.5, 243.6], [28.3, 291.2])
+  );
+  return `<span class="post-lane-label" ${anchor(252.9, 495)}>Exit lane</span>`;
 }
 function resetJourney(persona = state.persona) {
   clearTimeout(feedbackTimeout);
@@ -695,6 +756,7 @@ function enterStep(step) {
   clearTimeout(feedbackTimeout);
   state.feedback = null;
   state.step = Math.max(0, Math.min(3, step));
+  if (step === 0) state.distance = state.persona === "driver" ? NEAR_JUNCTION_METERS : 30;
   if (step === 1) state.distance = 10;
   if (step === 2) state.distance = -10;
   if (step === 3) state.distance = -30;
@@ -708,6 +770,10 @@ function actionPrimary() {
   if (!state.stopped) {
     showFeedback("Stop the simulation before using an on-screen control.", "danger");
     return;
+  }
+  if (state.step === 0 && state.persona === "driver" && state.distance > NEAR_JUNCTION_METERS) {
+    state.distance = NEAR_JUNCTION_METERS;
+    return render();
   }
   if (state.step === 0) return enterStep(1);
   if (state.step === 1) return enterStep(2);
@@ -796,7 +862,7 @@ function render() {
   const status = $("scene-status");
   status.hidden = !state.lowAccuracy || state.step === 3;
   status.textContent = state.lowAccuracy ? "Alignment uncertain. Follow real signs and road markings." : "";
-  setText("maneuver-icon", item.icon);
+  $("maneuver-icon").innerHTML = maneuverIcons[item.icon];
   setText("maneuver-title", item.title);
   renderGuidance(item, driver);
   renderScene(item, driver);
@@ -809,13 +875,24 @@ function formatApproachDistance() {
   if (state.distance === 0) return "At stop line";
   return `${Math.abs(state.distance)} m beyond`;
 }
+const maneuverIcons = {
+  "↑": '<svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 31.4V12.5M10.9 22.2 21 12.4 31.1 22.2" fill="none" stroke="currentColor" stroke-width="3.7"/></svg>',
+  "●": '<svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="11.5" fill="currentColor"/></svg>',
+  "↱": '<svg viewBox="0 0 42 42" aria-hidden="true"><path d="M15 36V15.4H24" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M28.4 15.4 21.6 9.5H20.2L23 15.4 20.2 21.2H21.6Z" fill="currentColor"/></svg>',
+};
+const actionArrows = {
+  next: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5H10.5V10.5M10.5 1.5 1.5 10.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  forward: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M.2 6H11M6 .8 11.2 6 6 11.2" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>',
+};
 function renderGuidance(item, driver) {
   let title, distance, advisory, advisoryType = "", primary, secondary = "";
   if (state.step === 0) {
     title = driver ? "Use right-turn lane" : "Continue straight";
     distance = `${state.distance} m ahead`;
     advisory = driver
-      ? "Stay in your current lane. Watch the stop line."
+      ? state.distance > NEAR_JUNCTION_METERS
+        ? "Stay in your current lane.\nWatch the stop line."
+        : "Right-turn lane selected. The solid line separates you from the bike lane."
       : "Use AR to help you understand the space and markings better.";
     primary = driver ? "Next scene (demo)" : "Open AR";
   } else if (state.step === 1) {
@@ -835,7 +912,7 @@ function renderGuidance(item, driver) {
     secondary = "Yield";
   } else {
     title = "Intersection crossed";
-    distance = driver ? "Next: Right turn 50 m" : "Next: Keep straight 150 m";
+    distance = driver ? "Next: Right turn 50m" : "Next: Keep straight 150 m";
     advisory = "Intersection behind you. Report once safely stopped.";
     primary = "Report a conflict zone";
   }
@@ -849,7 +926,7 @@ function renderGuidance(item, driver) {
   $("advisory").className = `advisory ${advisoryType}`;
   const primaryButton = $("primary-button");
   primaryButton.className = `primary-button${state.step === 1 ? " signal-action" : ""}${state.step === 3 ? " report-action" : ""}`;
-  primaryButton.innerHTML = `${primary}<span>${state.step === 1 || (state.step === 3 && driver) ? "→" : "↗"}</span>`;
+  primaryButton.innerHTML = `${primary}<span>${state.step === 1 || (state.step === 3 && driver) ? actionArrows.forward : actionArrows.next}</span>`;
   primaryButton.disabled = !state.stopped;
   const secondaryButton = $("secondary-button");
   secondaryButton.hidden = !secondary;
@@ -878,6 +955,7 @@ function renderScene(item, driver) {
     : state.step > 0
       ? riderOverlays()
       : "") + reportedNotice();
+  placeOverlays();
   $("back-button").disabled = state.step === 0 || !state.stopped;
   $("back-button").style.opacity = state.step === 0 || !state.stopped ? ".35" : "1";
 }
@@ -1047,3 +1125,5 @@ $("report-page").addEventListener("submit", (event) => {
   renderReportPage();
 });
 render();
+new ResizeObserver(placeOverlays).observe($("scene"));
+document.fonts?.ready.then(placeOverlays);
