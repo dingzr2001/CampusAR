@@ -1395,3 +1395,154 @@ body:not(.driver-mode) .bottom-sheet.is-dragging .sheet-details {
   .driver-mode .advisory { margin-top: 8px; }
   .driver-mode .sheet-actions { margin-top: 12px; }
 }
+
+/* Present the screens at the same scale and on the same canvas as the Figma flows. */
+body { background: #f2e9ea; }
+.prototype-toolbar {
+  height: 49px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background: #252525;
+  color: #f7f7f7;
+  font-size: 13px;
+  letter-spacing: .1px;
+}
+.toolbar-mark { position: absolute; left: 20px; color: var(--blue); font-size: 18px; }
+.toolbar-mode { position: absolute; right: 20px; font-size: 11px; color: #c4c4c4; }
+.workspace { grid-template-columns: 240px minmax(0, 1fr); min-height: calc(100dvh - 49px); }
+.sidebar { min-height: calc(100dvh - 49px); padding: 0; background: #262626; }
+.desktop-header, .phone-shadow { display: none; }
+.main { background: #f2e9ea; }
+.content-grid { padding: 0; gap: 0; }
+.flows-heading {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  border-bottom: 1px solid #3a3a3a;
+  font-size: 11px;
+  font-weight: 700;
+}
+.side-section { margin: 0; padding: 10px 12px 14px; }
+.sidebar .persona {
+  width: 100%;
+  margin: 0;
+  padding: 9px 10px;
+  gap: 8px;
+  border: 0;
+  border-radius: 6px;
+  color: #d9d9d9;
+  font-size: 11px;
+}
+.sidebar .persona.active { background: #313131; color: #fff; }
+.sidebar .persona-check { order: 0; margin: 0; opacity: 0; color: #fff; font-size: 12px; }
+.sidebar .persona.active .persona-check { opacity: 1; }
+.flow-description {
+  margin: 0;
+  padding: 17px 16px;
+  border-top: 1px solid #3a3a3a;
+  color: #e8e8e8;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.desktop-tools { border-top: 1px solid #3a3a3a; margin-top: 6px; }
+.desktop-tools summary { cursor: pointer; padding: 13px 16px; font-size: 11px; color: #dedede; }
+.desktop-tools .demo-console { position: relative; margin: 0 10px 12px; width: calc(100% - 20px); box-shadow: none; }
+
+.driver-lane-art { background: #111318; }
+.driver-mode .scene:has(.driver-lane-art) .scene-shade { display: none; }
+.scene-overlays .initial-overlay {
+  background: #d1d2d5;
+  color: #111318;
+  border-color: #eee;
+  box-shadow: 0 2px 9px #0005;
+}
+.scene-overlays .initial-overlay.lane-label { background: #c4daf4; color: var(--blue-dark); border-color: var(--blue); }
+.scene-overlays .initial-overlay.stop-urgent { background: #f5c9d0; color: var(--red-dark); border-color: var(--red); }
+.signal-badge { z-index: 4; }
+.rider-signal-red { left: 20%; top: 39%; }
+.rider-signal-green { left: 4%; top: 36%; }
+.driver-signal-red { left: 44%; top: 29%; }
+.driver-signal-green { left: 1%; top: 9%; }
+.scene.stop-risk .signal-badge { color: #8b1530; background: #ffe8eced; box-shadow: 0 0 0 3px #ec466080, var(--shadow-sm); }
+.signal-icon {
+  position: absolute;
+  z-index: 3;
+  width: 29px;
+  height: 55px;
+  padding: 5px 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: center;
+  border: 3px solid #fff;
+  border-radius: 10px;
+  background: #111318;
+  box-shadow: 0 3px 12px #11131899;
+  pointer-events: none;
+}
+.signal-icon i { width: 14px; height: 14px; border-radius: 50%; background: #4a5260; }
+.signal-icon[class*="-red"] i:first-child { background: var(--red); }
+.signal-icon[class*="-green"] i:last-child { background: #39b65a; }
+.rider-light-red { left: 22%; top: 48%; }
+.rider-light-green { left: 6%; top: 47%; }
+.driver-light-red { left: 46%; top: 37%; }
+.driver-light-green { left: 3%; top: 18%; }
+.driver-mode.post-crossing .advisory:not(.danger) {
+  background: #e7e7e9;
+  color: #111318;
+  border-color: #e7e7e9;
+}
+.driver-mode.post-crossing .scene-header { display: none; }
+body:not(.driver-mode) .bottom-sheet:has(.signal-action) .sheet-actions { margin-top: 38px; }
+body:not(.driver-mode) .primary-button.signal-action { justify-content: center; gap: 7px; }
+.primary-button.signal-action { font-size: 15px; font-weight: 500; }
+.driver-mode .bottom-sheet:has(.signal-action) .sheet-actions { margin-top: 48px; }
+.driver-mode .maneuver h3 { font-size: 15px; }
+.mobile-tools { display: none; }
+.landscape-journey-nav { display: none; }
+
+@media (max-width: 700px) {
+  .prototype-toolbar { height: 44px; justify-content: flex-start; padding-left: 15px; font-size: 11px; }
+  .toolbar-mark, .toolbar-mode { display: none; }
+  .workspace { min-height: calc(100dvh - 44px); }
+  .phone-wrap, .driver-mode .phone-wrap { height: calc(100dvh - 128px); }
+  .mobile-tools { display: block; background: #262626; color: #fff; }
+  .mobile-tools summary { height: 36px; padding: 10px 14px; font-size: 11px; cursor: pointer; }
+  .mobile-tools .demo-console { display: block; position: relative; width: 100%; height: auto; min-height: 0; margin: 0; border-radius: 0; }
+  .mobile-tools .demo-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mobile-tools .demo-actions button,
+  .mobile-tools .demo-actions .demo-move { flex: none; width: 100%; }
+  .mobile-tools .demo-actions [data-demo-action="reset"] { grid-column: 1 / -1; }
+  .scene-overlays .initial-overlay:first-child { left: 16% !important; }
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  .prototype-toolbar, .mobile-tools { display: none; }
+  .phone-wrap, .driver-mode .phone-wrap { height: calc(100dvh - 48px); }
+  .driver-mode .scene { top: 54px; left: 32%; right: 0; bottom: 0; }
+  .driver-mode .bottom-sheet {
+    top: 54px;
+    right: auto;
+    bottom: 0;
+    left: 0;
+    width: 32%;
+    height: auto;
+    padding: 11px;
+    box-shadow: 5px 0 18px #11131840;
+  }
+}
+@media (min-width: 701px) and (max-height: 600px) and (orientation: landscape) {
+  .driver-mode .phone-wrap { height: calc(100dvh - 49px); }
+  .toolbar-mode { display: none; }
+  .landscape-journey-nav { position: absolute; right: 9px; display: flex; gap: 4px; }
+  .landscape-journey-nav .persona {
+    width: auto;
+    margin: 0;
+    padding: 6px 9px;
+    border-radius: 6px;
+    color: #eee;
+    font-size: 10px;
+  }
+}

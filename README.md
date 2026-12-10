@@ -14,7 +14,7 @@ Open <http://localhost:8000/>. Use `?journey=driver` to start with the car journ
 
 ## Try the journeys
 
-Choose **Scooter rider** or **Car driver**. Use the on-screen action button to move through the approach, red signal, conflict zone, and post-crossing scenes. The presenter controls can also advance the simulated position, show the green signal, or switch to low-accuracy map guidance. All distances and signals are simulated. The warning is a design demonstration; people should follow physical signs and traffic signals.
+Choose **Scooter rider** or **Car driver** from **Flows**. Use the on-screen action button to move through the approach, red signal, conflict zone, and post-crossing scenes. Open **Simulation controls** to advance the simulated position, show the green signal, or switch to low-accuracy map guidance. All distances and signals are simulated. The warning is a design demonstration; people should follow physical signs and traffic signals.
 
 The original photos stay in `img/` on the local machine. The deployed site uses smaller, metadata-free derivatives from `img/web/` so the scenes load quickly.
 

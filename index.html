@@ -6,14 +6,16 @@
     <meta name="theme-color" content="#111318" />
     <meta name="description" content="Campus AR is an interactive junction guidance prototype for scooter riders and drivers." />
     <title>Campus AR — Junction guidance</title>
-    <link rel="stylesheet" href="./styles.css?v=20261209c" />
+    <link rel="stylesheet" href="./styles.css?v=20261209j" />
   </head>
   <body>
+    <header class="prototype-toolbar"><span class="toolbar-mark" aria-hidden="true">●</span><strong>Campus AR — Junction Guidance Prototype</strong><span class="toolbar-mode">Interactive prototype</span><nav class="landscape-journey-nav" aria-label="Choose a journey"><button class="persona active" data-persona="rider" aria-pressed="true">Scooter</button><button class="persona" data-persona="driver" aria-pressed="false">Driver</button></nav></header>
     <div class="workspace">
       <aside class="sidebar" aria-label="Prototype controls">
-        <div class="side-section"><div class="section-title">CHOOSE A JOURNEY</div><button class="persona active" data-persona="rider" aria-pressed="true"><span><strong>Scooter rider</strong><small>John · Continue straight</small></span><span class="persona-check">✓</span></button><button class="persona" data-persona="driver" aria-pressed="false"><span><strong>Car driver</strong><small>Mary · Turn right</small></span><span class="persona-check">✓</span></button></div>
-        <div class="demo-console desktop-demo-console" id="desktop-demo-console" aria-label="Presenter controls"></div>
-        <div class="sidebar-footer"><span class="live-dot"></span> CS 6750</div>
+        <div class="flows-heading">Flows</div>
+        <div class="side-section"><button class="persona active" data-persona="rider" aria-pressed="true"><span class="persona-check">✓</span><span>Scooter rider · John</span></button><button class="persona" data-persona="driver" aria-pressed="false"><span class="persona-check">✓</span><span>Car driver · Mary</span></button></div>
+        <p class="flow-description" id="flow-description">Demo storyboard — no live location, camera, or signal data. Use Next scene (demo) only while stationary. In the intended product, scenes advance automatically; if tracking is uncertain, stop and use map guidance. Obey the real traffic signal and yield to people and vehicles.</p>
+        <details class="desktop-tools"><summary>Simulation controls</summary><div class="demo-console desktop-demo-console" id="desktop-demo-console" aria-label="Presenter controls"></div></details>
       </aside>
 
       <main class="main">
@@ -25,10 +27,10 @@
             <div class="scene" id="scene"><div id="scene-art" class="scene-art"></div><div class="scene-shade"></div><div class="scene-header"><span class="scene-pill"><span id="view-label">MAP DEMO</span></span></div><div class="scene-status" id="scene-status" role="status" hidden></div><div id="scene-overlays" class="scene-overlays"></div><div id="feedback-toast" class="feedback-toast" role="status" aria-live="polite" hidden></div></div>
             <div class="bottom-sheet is-collapsed" id="bottom-sheet"><div class="sheet-drag-area" id="sheet-drag-area" role="button" tabindex="0" aria-label="Expand guidance" aria-expanded="false" aria-controls="sheet-details"><div class="sheet-handle"></div><div class="maneuver"><div class="maneuver-icon" id="maneuver-icon">↑</div><div class="maneuver-copy"><h3 id="maneuver-title">Continue straight</h3><span class="distance" id="distance">30 m ahead</span></div></div></div><div class="sheet-details" id="sheet-details"><div class="advisory" id="advisory"><span id="advisory-text">Stop to view the AR guidance and potential traffic at this junction.</span></div><div class="choice-row" id="choice-row" aria-label="Choose a lane" hidden></div><div class="sheet-actions" id="sheet-actions"><button class="primary-button" id="primary-button">Open AR <span>↗</span></button><button class="next-button" id="secondary-button" hidden></button></div><button type="button" class="report-sheet-button" id="report-entry-action" hidden>Report a conflict zone <span>→</span></button></div></div>
             <section id="report-page" class="report-page" aria-label="Report a conflict zone" hidden></section>
-          </div></section><section class="demo-console mobile-demo-console" id="mobile-demo-console" aria-label="Presenter controls"></section>
+          </div></section><details class="mobile-tools"><summary>Simulation controls</summary><section class="demo-console mobile-demo-console" id="mobile-demo-console" aria-label="Presenter controls"></section></details>
         </div>
       </main>
     </div>
-    <script src="./script.js?v=20261209c"></script>
+    <script src="./script.js?v=20261209j"></script>
   </body>
 </html>
