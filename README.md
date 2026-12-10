@@ -1,6 +1,6 @@
 # Campus AR prototype
 
-A static, dependency-free junction guidance prototype for scooter riders and car drivers.
+A static, dependency-free junction guidance prototype for scooter riders and car drivers. The browser simulation follows the Figma journey screens and uses real photos from the junction. It does not use live location, camera, signal, or traffic data.
 
 ## Run locally
 
@@ -10,7 +10,13 @@ From this directory:
 python3 -m http.server 8000
 ```
 
-Open <http://localhost:8000/>. The site also opens directly from `index.html`, although a local server is useful for testing the same URL behavior as hosting.
+Open <http://localhost:8000/>. Use `?journey=driver` to start with the car journey; the default is the scooter journey. The site also opens directly from `index.html`, although a local server is useful for testing the same URL behavior as hosting.
+
+## Try the journeys
+
+Choose **Scooter rider** or **Car driver**. Use the on-screen action button to move through the approach, red signal, conflict zone, and post-crossing scenes. The presenter controls can also advance the simulated position, show the green signal, or switch to low-accuracy map guidance. All distances and signals are simulated. The warning is a design demonstration; people should follow physical signs and traffic signals.
+
+The original photos stay in `img/` on the local machine. The deployed site uses smaller, metadata-free derivatives from `img/web/` so the scenes load quickly.
 
 ## Host on GitHub Pages
 
@@ -22,4 +28,4 @@ When changing `script.js` or `styles.css`, update the `?v=` value on their links
 
 ## Conflict zone reports
 
-In either journey, move at least 20 m beyond the stop line. A small flag appears on the display edge. Open it, choose **Report a conflict zone**, tap one of the three areas on the junction map, enter a short description, and submit. The journey summary also has a report button. **Run this journey again** shows the saved area in steady yellow on the map and both AR cameras. Reports are stored in this browser's `localStorage`; this static prototype has no server or cross-device sync.
+After the post-crossing scene, choose **Report a conflict zone** while stopped. Select one of the three areas on the junction map, enter a short description, and submit. **Run this journey again** shows the saved area in steady yellow on the map and photo scenes. Reports are stored only in that browser's `localStorage`; this static prototype has no server or cross-device sync.

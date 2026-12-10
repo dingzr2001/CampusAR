@@ -1,75 +1,53 @@
 const journeys = {
   rider: [
     {
-      stage: "Approach the junction",
-      view: "MAP VIEW",
-      distance: "30 m ahead",
+      view: "MAP DEMO",
       icon: "↑",
       title: "Continue straight",
-      advisory:
-        "Open AR as you approach to see the bike lane and crossing markings.",
-      advisoryType: "",
-      action: "Open AR",
       art: "map",
     },
     {
-      stage: "Red signal at the stop line",
-      view: "AR VIEW · LIVE",
-      distance: "Signal red",
+      view: "AR DEMO · NO LIVE DATA",
       icon: "●",
       title: "Red light ahead",
-      advisory: "Check the signal and highlighted stop line.",
-      advisoryType: "alert",
-      action: "",
       art: "riderWait",
     },
     {
-      stage: "Cross with care",
-      view: "AR VIEW · LIVE",
-      distance: "Signal red",
+      view: "AR DEMO · NO LIVE DATA",
       icon: "↑",
       title: "Continue straight",
-      advisory:
-        "Caution: turning traffic may cross your path. Check the highlighted conflict zone.",
-      advisoryType: "danger",
-      action: "Check crossing",
+      art: "riderGo",
+    },
+    {
+      view: "AR DEMO · NO LIVE DATA",
+      icon: "↑",
+      title: "Intersection crossed",
       art: "riderGo",
     },
   ],
   driver: [
     {
-      stage: "Find the correct lane",
-      view: "AR VIEW · LIVE",
-      distance: "40 m ahead",
+      view: "AR DEMO · NO LIVE DATA",
       icon: "↱",
       title: "Use right-turn lane",
-      advisory:
-        "Stay in the highlighted lane. The bike lane is immediately to your right.",
-      advisoryType: "",
-      action: "Check lane",
       art: "driverLane",
     },
     {
-      stage: "Red signal at the stop line",
-      view: "AR VIEW · LIVE",
-      distance: "Signal red",
+      view: "AR DEMO · NO LIVE DATA",
       icon: "●",
       title: "Red light ahead",
-      advisory: "Check the signal, stop line, and exit crosswalk.",
-      advisoryType: "alert",
-      action: "",
       art: "driverRed",
     },
     {
-      stage: "Make the right turn",
-      view: "AR VIEW · LIVE",
-      distance: "Crossing ahead",
+      view: "AR DEMO · NO LIVE DATA",
       icon: "↱",
       title: "Make right turn",
-      advisory:
-        "Check the conflict zone for pedestrians and cyclists before completing the turn.",
-      advisoryType: "danger",
-      action: "Continue driving",
+      art: "driverGo",
+    },
+    {
+      view: "AR DEMO · NO LIVE DATA",
+      icon: "↱",
+      title: "Intersection crossed",
       art: "driverGo",
     },
   ],
@@ -80,7 +58,9 @@ function createJourneyState(persona) {
     persona,
     step: 0,
     distance: persona === "driver" ? 40 : 30,
-    stopped: false,
+    stopped: true,
+    lowAccuracy: false,
+    arEnabled: false,
     lane: null,
     yielded: false,
     redCrossed: false,
@@ -96,7 +76,8 @@ function createJourneyState(persona) {
     reportSubmitted: false,
   };
 }
-const state = createJourneyState("rider");
+const initialPersona = new URLSearchParams(location.search).get("journey") === "driver" ? "driver" : "rider";
+const state = createJourneyState(initialPersona);
 let feedbackTimeout = null;
 const $ = (id) => document.getElementById(id);
 const setText = (id, value) => {
@@ -129,18 +110,11 @@ function mapRegion(region, report = false) {
   const attrs = report ? `class="report-map-region ${selected ? "selected" : ""} ${hasReport(region.id) ? "submitted" : ""}" data-report-region="${region.id}" role="button" tabindex="0" aria-label="${region.label}${hasReport(region.id) ? ", previously reported" : ""}"` : 'class="reported-map-region"';
   return `<g ${attrs}><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${width.toFixed(1)}" height="${height.toFixed(1)}" rx="6"/><text x="${(x + width / 2).toFixed(1)}" y="${(y + height / 2 + 4).toFixed(1)}" text-anchor="middle">${region.label}</text>${report ? `<rect class="report-hit" x="${x - 10}" y="${y - 10}" width="${width + 20}" height="${height + 20}"/>` : ""}</g>`;
 }
-function reportedRiderRegions(quad) {
-  return reportRegions.filter((region) => hasReport(region.id)).map((region) => {
-    const [x1, z1, x2, z2] = region.world;
-    return quad(x1, x2, z1, z2, "#ffcf43", 'class="reported-ar-region" stroke="#ffe78e" stroke-width="2" opacity=".42"');
-  }).join("");
-}
-function reportedDriverRegions(rect) {
-  return reportRegions.filter((region) => hasReport(region.id)).map((region) => {
-    const [x1, z1, x2, z2] = region.world;
-    return rect(x1, z1, x2, z2, "#ffcf43", 'class="reported-ar-region" stroke="#ffe78e" stroke-width="2" opacity=".42"');
-  }).join("");
-}
+const reportedArRegions = (draw) =>
+  reportRegions
+    .filter((region) => hasReport(region.id))
+    .map((region) => draw(...region.world, "#ffcf43", 'class="reported-ar-region" stroke="#ffe78e" stroke-width="2" opacity=".42"'))
+    .join("");
 function reportedNotice() {
   if (state.distance > (state.persona === "driver" ? -10 : -4) || state.distance < -25 || nearStopLine() || state.step === 2) return "";
   const relevant = reportRegions.find((region) => {
@@ -160,15 +134,12 @@ function reportedNotice() {
   return relevant ? `<span class="reported-notice">Reported conflict area<small>Steady yellow zone · ${escapeHtml(relevant.label)}</small></span>` : "";
 }
 const nearStopLine = () =>
-  state.step < 2 && state.distance <= STOP_WARNING_METERS[state.persona];
+  state.step === 1 || (state.step === 0 && state.distance <= STOP_WARNING_METERS[state.persona]);
 const CONFLICT_DISTANCE = {
   rider: { warning: -4, end: -21, crossed: -10 },
   driver: { warning: -12, end: -30, crossed: -20 },
 };
-const nearConflict = () =>
-  state.step === 2 &&
-  state.distance <= CONFLICT_DISTANCE[state.persona].warning &&
-  state.distance >= CONFLICT_DISTANCE[state.persona].end;
+const nearConflict = () => state.step === 2;
 const approachLaneFocus = () => state.distance <= 30 && state.distance >= 0;
 function riskMessage() {
   if (nearStopLine())
@@ -176,13 +147,13 @@ function riskMessage() {
       ? "Red light: you have crossed the stop line. Check traffic and the signal now."
       : `Red light · ${state.distance} m to the stop line. Slow down and check the signal.`;
   if (nearConflict())
-    return state.distance < 0
-      ? "Conflict zone occupied: check crossing traffic around you."
-      : "Conflict zone ahead: check for turning traffic and people crossing.";
+    return state.persona === "driver"
+      ? "Possible crossing conflict. Slow and yield if needed."
+      : "Possible turning-vehicle conflict. Slow and yield if needed.";
   return "";
 }
 
-const defs = `<defs><pattern id="grass" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#e7ebf0"/></pattern><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#ed435783"/><path d="M0 0V9" stroke="#d92842" stroke-width="3"/></pattern><filter id="shadow"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#101318" flood-opacity=".23"/></filter></defs>`;
+const defs = `<defs><pattern id="grass" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#e7ebf0"/></pattern><filter id="shadow"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#101318" flood-opacity=".23"/></filter></defs>`;
 const bike = (x, y, scale = 1) =>
   `<g transform="translate(${x} ${y}) scale(${scale})" fill="none" stroke="#151a23" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="-18" cy="8" r="10" fill="#f7f9fc"/><circle cx="18" cy="8" r="10" fill="#f7f9fc"/><path d="M-18 8L-5-11L7 8H-18M7 8L18 8L7-9H-3M-5-11H-12M7-9H15"/></g>`;
 function mapArt(report = false) {
@@ -340,15 +311,9 @@ function riderSceneArt(green = false) {
     ${markings}${crosswalk}
     ${stripe(2.75, -100, 0, laneWidth, "#9bdbff")}${stripe(4.125, -100, 0, 0.1, "#bedaff")}${stripe(5.5, -100, 0, laneWidth, "#9bdbff")}
     ${stripe(-5.5, 22, 120, 0.13, "#77c6ff")}${stripe(-4.125, 22, 120, 0.1, "#bedaff")}${stripe(-2.75, 22, 120, 0.13, "#77c6ff")}
-    ${crossingFill}${crossingEdges}${route}${reportedRiderRegions(quad)}${conflict}${oppositeStop}${stop}${signalHud}
+    ${crossingFill}${crossingEdges}${route}${reportedArRegions((x1, z1, x2, z2, ...style) => quad(x1, x2, z1, z2, ...style))}${conflict}${oppositeStop}${stop}${signalHud}
     <path d="M180 391l-11 18h22z" fill="#2783f2" stroke="#fff" stroke-width="2" filter="url(#shadow)"/>
   </svg>`;
-}
-function riderWaitArt() {
-  return riderSceneArt(false);
-}
-function riderGoArt() {
-  return riderSceneArt(true);
 }
 const DRIVER_TURN_RADIUS = 16.5;
 const DRIVER_TURN_LENGTH = (Math.PI * DRIVER_TURN_RADIUS) / 2;
@@ -530,18 +495,68 @@ function driverSceneArt() {
     ${roadMarks}${crosswalk}
     ${rect(4.5 - laneWidth / 2, -110, 4.5 + laneWidth / 2, 0, "#9bdbff")}${rect(6.75 - laneWidth / 2, -110, 6.75 + laneWidth / 2, 0, "#bedaff")}${rect(9 - laneWidth / 2, -110, 9 + laneWidth / 2, 0, "#9bdbff")}
     ${rect(10, 11, 170, 11.15, "#75c6ff")}${rect(10, 21.85, 170, 22, "#75c6ff")}
-    ${ribbon}${routeLines}${reportedDriverRegions(rect)}${conflict}${stop}${signal}
+    ${ribbon}${routeLines}${reportedArRegions(rect)}${conflict}${stop}${signal}
     <path d="M260 315l-12 19h24z" fill="#2783f2" stroke="#fff" stroke-width="2"/>
   </svg>`;
 }
 const art = {
   map: mapArt,
-  riderWait: riderWaitArt,
-  riderGo: riderGoArt,
-  driverLane: driverSceneArt,
-  driverRed: driverSceneArt,
-  driverGo: driverSceneArt,
+  riderWait: photoArt,
+  riderGo: photoArt,
+  driverLane: photoArt,
+  driverRed: photoArt,
+  driverGo: photoArt,
 };
+
+// The photos are ordered along each real approach. Distance changes swap frames
+// while keeping the existing presenter controls and junction map intact.
+function currentPhoto() {
+  if (state.persona === "rider") {
+    if (state.step === 0) return state.distance > 20 ? "1087" : "1088";
+    if (state.step === 1) return "1088";
+    return state.step === 2 ? "1089" : "1093";
+  }
+  if (state.step === 0) return state.distance > 20 ? "1102" : "1103";
+  if (state.step === 1) return "1100";
+  return state.step === 3 ? "1098" : "1096";
+}
+function photoGuidanceSvg() {
+  if (state.step === 3) return "";
+  const driver = state.persona === "driver";
+  const lane = driver
+    ? state.step === 2
+      ? '<path d="M3 100 41 100 62 72 97 64 98 68 65 79 49 100Z" fill="#328cf1" fill-opacity=".26" stroke="#55b8ff" stroke-width="1"/><path d="M24 100 59 75 98 66" fill="none" stroke="#348cf1" stroke-width="1.4" stroke-dasharray="2 1.5"/>'
+      : '<path d="M23 100 76 100 63 59 55 59Z" fill="#328cf1" fill-opacity=".26" stroke="#55b8ff" stroke-width=".9"/><path d="M49 100 59 59" fill="none" stroke="#348cf1" stroke-width="1.3" stroke-dasharray="2 1.5"/>'
+    : state.step === 2
+      ? '<path d="M7 100 45 100 60 73 96 63 98 69 64 80 52 100Z" fill="#328cf1" fill-opacity=".27" stroke="#55b8ff" stroke-width="1"/><path d="M26 100 60 76 97 66" fill="none" stroke="#348cf1" stroke-width="1.3" stroke-dasharray="2 1.5"/>'
+      : '<path d="M21 100 62 100 57 61 48 61Z" fill="#328cf1" fill-opacity=".27" stroke="#55b8ff" stroke-width="1"/><path d="M42 100 52 61" fill="none" stroke="#348cf1" stroke-width="1.3" stroke-dasharray="2 1.5"/>';
+  const stop = state.step === 1
+    ? driver
+      ? '<path d="M21 87 72 87 70 90 18 90Z" fill="#fff" stroke="#e92746" stroke-width=".9"/>'
+      : '<path d="M37 72 64 72 64 74 36 74Z" fill="#fff" stroke="#e92746" stroke-width=".9"/>'
+    : "";
+  const conflict = state.step === 2
+    ? driver
+      ? '<path d="M20 100 84 100 77 72 47 65 31 73Z" fill="#e92746" fill-opacity=".34" stroke="#ec4660" stroke-width="1.1"/>'
+      : '<path d="M29 78 90 77 94 57 60 61Z" fill="#e92746" fill-opacity=".32" stroke="#ec4660" stroke-width="1.1"/>'
+    : "";
+  return `<svg class="photo-guidance" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lane}${stop}${conflict}</svg>`;
+}
+function photoArt() {
+  const photo = currentPhoto();
+  return `<div class="photo-scene"><img class="ar-photo ar-photo-${photo}" src="./img/web/IMG_${photo}.jpg" alt="Real junction view at this journey stage" />${photoGuidanceSvg()}</div>`;
+}
+function driverFallbackMap() {
+  return `<svg class="fallback-map" viewBox="0 0 520 350" role="img" aria-label="Map of the right-turn route and exit crosswalk">
+    <rect width="520" height="350" fill="#eef1f5"/><path d="M198 350V0h132v350M0 126h520v120H0" fill="#6f7b89"/>
+    <path d="M194 0v350M334 0v350M0 122h520M0 250h520" stroke="#fff" stroke-width="5"/>
+    <path d="M259 350V214Q259 181 295 181H520" fill="none" stroke="#2778dd" stroke-width="31" opacity=".34"/>
+    <path d="M259 350V214Q259 181 295 181H520" fill="none" stroke="#2778dd" stroke-width="6" stroke-dasharray="15 10"/>
+    <path d="M205 260h120M205 270h120" stroke="#fff" stroke-width="6" stroke-dasharray="16 8"/>
+    <rect x="357" y="166" width="80" height="31" rx="10" fill="#fff"/><text x="397" y="186" text-anchor="middle" font-size="12" font-weight="700" fill="#1b5db6">Exit lane</text>
+    <path d="M259 303l-13 21h26Z" fill="#2778dd" stroke="#fff" stroke-width="3"/>
+  </svg>`;
+}
 
 function showFeedback(message, type = "info") {
   state.feedback = { message, type };
@@ -572,184 +587,136 @@ function driverRiskMarker(kind, x, z, offsetX = 0, offsetY = 0) {
   const [screenX, screenY] = driverPoint(local);
   return riskMarker(kind, screenX + offsetX, screenY + offsetY, 520, 350);
 }
-function riderMapOverlays() {
-  return (
-    (nearStopLine() ? riskMarker("stop", 222, 284, 360, 430) : "")
-  );
+function photoRiskMarker(kind, left, top) {
+  return `<span class="risk-marker ${kind}" style="left:${left}%;top:${top}%" aria-hidden="true">!</span>`;
+}
+function photoReportOverlays(photo) {
+  const zones = {
+    "1088": { approach: [37, 54, 31, 9] },
+    "1089": { approach: [35, 55, 37, 12] },
+    "1093": { crossing: [18, 57, 56, 19] },
+    "1100": { approach: [31, 59, 44, 12] },
+    "1096": { crossing: [17, 51, 49, 25], exit: [46, 50, 34, 18] },
+    "1098": { exit: [27, 58, 49, 20] },
+  };
+  return Object.entries(zones[photo] || {})
+    .filter(([id]) => hasReport(id))
+    .map(([id, [left, top, width, height]]) => `<span class="reported-photo-zone" role="img" aria-label="Reported ${escapeHtml(reportRegions.find((region) => region.id === id).label)}" style="left:${left}%;top:${top}%;width:${width}%;height:${height}%"></span>`)
+    .join("");
 }
 function riderOverlays() {
-  const stopY = riderProject(4.8125, 0)[1];
-  const stopVisible = state.distance >= 0 && stopY > 95 && stopY < 425;
-  const stopTop = Math.max(12, Math.min(78, (stopY / 430) * 100 - 9));
-  const laneBeyond = state.distance <= -22;
-  const onCrossing = state.distance < 0 && !laneBeyond;
-  const laneDepth = riderCamera().z + 1.7;
-  const laneX = laneDepth <= 0 ? 4.125 : laneDepth >= 22 ? -4.125 : 4.8125 - 8.25 * (laneDepth / 22);
-  const laneLeft = Math.max(22, Math.min(78, (riderProject(laneX, laneDepth)[0] / 360) * 100));
-  const laneText = onCrossing ? "Bike crossing" : "Bike lane";
+  const photo = currentPhoto();
+  if (state.step === 0) return (
+    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:76%;left:47%">Bike lane</button>` +
+    photoReportOverlays(photo)
+  );
+  if (state.step === 1) return (
+    `<button type="button" class="overlay photo-label" data-hint="3" style="top:59%;left:5%">Motor lane</button>` +
+    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:76%;left:43%">Bike lane</button>` +
+    (photo === "1088" ? `<button type="button" class="overlay marking-label photo-label stop-urgent" data-hint="1" style="top:69%;left:53%">Stop line</button>` : "") +
+    (nearStopLine() ? photoRiskMarker("stop", 71, 59) : "") +
+    '<span class="signal-badge rider-signal">SIM</span>' + photoReportOverlays(photo)
+  );
+  if (state.step === 3) return '<span class="post-lane-label">Bike lane</span>' + photoReportOverlays(photo);
   return (
-    (state.step === 1 && stopVisible
-      ? `<button type="button" class="overlay marking-label ${nearStopLine() ? "stop-urgent" : ""}" data-hint="1" style="top:${stopTop}%;left:50%">Stop line</button>`
-      : "") +
-    (nearConflict()
-      ? `<button type="button" class="overlay danger left" data-hint="1" style="top:55%">Conflict zone<small>Yield to turning traffic</small></button>`
-      : "") +
-    (nearStopLine()
-      ? riskMarker("stop", riderProject(4.8125, 0)[0] + 65, riderProject(4.8125, 0)[1] - 10, 360, 430)
-      : "") +
-    (nearConflict()
-      ? riskMarker("conflict", ...riderProject(2.7, 12), 360, 430)
-      : "") +
-    (state.distance >= 0
-      ? `<button type="button" class="overlay left" data-hint="3" style="top:68%">Motor lane</button>`
-      : "") +
-    `<button type="button" class="overlay lane-label center" data-hint="2" style="top:68%;left:${laneLeft.toFixed(1)}%">${laneText}</button>`
+    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:75%;left:35%">Bike crossing</button>` +
+    (nearConflict() ? `<button type="button" class="overlay danger photo-label" data-hint="1" style="top:52%;left:54%">Conflict zone<small>Yield to turning traffic</small></button>${photoRiskMarker("conflict", 56, 67)}` : "") +
+    '<span class="signal-badge rider-signal">SIM</span>' + photoReportOverlays(photo)
   );
 }
 function driverOverlays() {
+  const photo = currentPhoto();
+  if (state.step === 3) return '<span class="post-lane-label">Exit lane</span>' + photoReportOverlays(photo);
   if (state.step === 0)
     return (
-      `<button type="button" class="overlay left" data-hint="0" style="top:65%">Through lane</button><button type="button" class="overlay lane-label center" data-hint="1" style="top:64%;left:50%">Right-turn lane</button><button type="button" class="overlay right" data-hint="2" style="top:73%">Bike lane</button>` +
-      (nearStopLine() ? driverRiskMarker("stop", 2.2, 0, 80, -10) : "")
+      `<button type="button" class="overlay photo-label center" data-hint="0" style="top:73%;left:29%">Through lane</button><button type="button" class="overlay lane-label photo-label center" data-hint="1" style="top:76%;left:59%">Right-turn lane</button><button type="button" class="overlay photo-label center" data-hint="2" style="top:70%;left:87%">Bike lane</button>` +
+      (nearStopLine() ? photoRiskMarker("stop", 57, 56) : "") + photoReportOverlays(photo)
     );
   if (state.step === 1) {
-    const y = driverPoint(driverLocal(2.2, 0))[1];
-    const top = Math.max(29, Math.min(77, (y / 350) * 100 - 9));
     return (
       (state.distance >= 0
-        ? `<button type="button" class="overlay marking-label ${nearStopLine() ? "stop-urgent" : ""}" data-hint="1" style="top:${top}%;left:50%">Stop line</button>`
+        ? `<button type="button" class="overlay marking-label photo-label stop-urgent" data-hint="1" style="top:64%;left:53%">Stop line</button>`
         : "") +
-      (nearStopLine() ? driverRiskMarker("stop", 2.2, 0, 80, -10) : "") +
-      `<button type="button" class="overlay right" data-hint="2" style="top:69%">Exit crosswalk</button>`
+      (nearStopLine() ? photoRiskMarker("stop", 70, 67) : "") +
+      `<button type="button" class="overlay photo-label center" data-hint="2" style="top:48%;left:73%">Exit crosswalk</button>` +
+      '<span class="signal-badge driver-signal">SIM</span>' + photoReportOverlays(photo)
     );
   }
   return (
     (nearConflict()
-      ? `<button type="button" class="overlay danger right" data-hint="1" style="top:52%">Conflict zone<small>Yield at crosswalk</small></button>`
+      ? `<button type="button" class="overlay danger photo-label" data-hint="1" style="top:49%;left:15%">Conflict zone<small>Yield at crosswalk</small></button>`
       : "") +
-    (nearConflict() ? driverRiskMarker("conflict", 14.5, 16) : "") +
-    `<button type="button" class="overlay lane-label center" data-hint="2" style="top:69%;left:50%">${state.distance <= -20 ? "Exit lane" : "Right-turn path"}</button>`
+    (nearConflict() ? photoRiskMarker("conflict", 49, 64) : "") +
+    `<button type="button" class="overlay lane-label photo-label center" data-hint="2" style="top:75%;left:${photo === "1098" ? 58 : 61}%">${photo === "1098" ? "Exit lane" : "Right-turn path"}</button>` +
+    '<span class="signal-badge driver-signal">SIM</span>' + photoReportOverlays(photo)
   );
 }
 function resetJourney(persona = state.persona) {
   clearTimeout(feedbackTimeout);
   Object.assign(state, createJourneyState(persona));
+  const url = new URL(location.href);
+  url.searchParams.set("journey", persona);
+  history.replaceState(null, "", url);
   render();
 }
 function enterStep(step) {
   clearTimeout(feedbackTimeout);
   state.feedback = null;
-  state.step = step;
-  if (step === 2) state.yielded = false;
+  state.step = Math.max(0, Math.min(3, step));
+  if (step === 1) state.distance = 10;
+  if (step === 2) state.distance = -10;
+  if (step === 3) state.distance = -30;
+  if (step > 0) state.arEnabled = true;
+  state.stopped = true;
+  state.sheetExpanded = true;
+  state.sheetAutoOpened = true;
   render();
 }
 function actionPrimary() {
-  if (state.step === 0) {
-    if (state.persona === "rider") {
-      enterStep(1);
-      showFeedback(
-        "AR is on. Follow the highlighted bike lane and stop for red.",
-        "success",
-      );
-      return;
-    }
-    showFeedback(
-      state.lane === "right"
-        ? "Right-turn lane confirmed. Continue toward the stop line."
-        : "Select the right-turn lane before the junction.",
-      state.lane === "right" ? "success" : "info",
-    );
+  if (!state.stopped) {
+    showFeedback("Stop the simulation before using an on-screen control.", "danger");
     return;
   }
-  if (state.step === 2) {
-    demoMove();
-    return;
-  }
+  if (state.step === 0) return enterStep(1);
+  if (state.step === 1) return enterStep(2);
+  if (state.step === 2) return enterStep(3);
+  if (state.step === 3) openReport();
 }
 function actionSecondary() {
-  if (state.step === 2) {
-    state.yielded = true;
-    showFeedback("Good choice. Wait for the crossing to clear.", "success");
-  }
+  if (state.step !== 2 || !state.stopped) return;
+  state.yielded = true;
+  showFeedback("Wait for the crossing to clear. Follow the real road conditions.", "success");
 }
 function demoMove() {
-  const from = state.distance;
-  const next = Math.max(-50, from - 10);
-  if (next === from) {
-    showFeedback(
-      "Journey endpoint reached.",
-      "info",
-    );
+  if (state.step === 1) {
+    showFeedback("Red signal in this simulation. Wait for green before advancing.", "danger");
     return;
   }
-  const wasApproach = state.step === 0;
-  state.distance = next;
+  if (state.step === 3) {
+    showFeedback("Journey endpoint reached. Stop to report a conflict.", "info");
+    return;
+  }
+  state.distance = Math.max(-50, state.distance - 10);
   state.stopped = false;
-  if (wasApproach && next <= 0) {
-    if (state.persona === "driver" && state.lane !== "right") {
-      state.wrongLaneCrossed = true;
-      state.errors++;
-    }
-    enterStep(1);
-  }
-  if (state.step === 1 && from >= 0 && next < 0 && !state.redCrossed) {
-    state.redCrossed = true;
-    state.errors++;
-  }
-  if (
-    state.step === 2 &&
-    from > CONFLICT_DISTANCE[state.persona].crossed &&
-    next <= CONFLICT_DISTANCE[state.persona].crossed &&
-    !state.conflictCrossed
-  ) {
-    state.conflictCrossed = true;
-    state.errors++;
-  }
+  if (state.step === 0 && state.distance <= 10) return enterStep(1);
+  if (state.step === 2 && state.distance <= -30) return enterStep(3);
   render();
-  const warning = riskMessage();
-  if (state.wrongLaneCrossed && wasApproach)
-    showFeedback(
-      `${warning} Lane choice differs from the right-turn route; check adjacent traffic.`,
-      "danger",
-    );
-  else if (warning) {
-    showFeedback(warning, "danger");
-  } else if (state.step === 0)
-    showFeedback(
-      `${next} m to the junction. Solid lane boundaries are highlighted.`,
-      "info",
-    );
+  showFeedback(state.step === 2 ? riskMessage() : `${state.distance} m to the stop line.`, state.step === 2 ? "danger" : "info");
 }
 function demoStop() {
   state.stopped = !state.stopped;
   render();
-  showFeedback(
-    state.stopped
-      ? "Stopped. Check the signal and surrounding traffic."
-      : "Movement resumed.",
-    "info",
-  );
+  showFeedback(state.stopped ? "Simulation stopped. Check the scene before continuing." : "Movement simulation resumed.", "info");
 }
 function renderDemoControls() {
-  const location =
-    state.distance > 0
-      ? `${state.distance} m before stop line`
-      : state.distance === 0
-        ? "At stop line"
-        : `${Math.abs(state.distance)} m beyond stop line`;
-  const stage =
-    state.step === 0
-      ? "Approach"
-      : state.step === 1
-        ? "Red light"
-        : "Green light";
-  const html = `<div class="demo-head"><span>PRESENTER CONTROLS</span><span class="demo-stage">${stage}</span></div><div class="demo-location">${location} <span>· ${state.stopped ? "Stopped" : "Moving"}</span></div><div class="demo-actions"><button type="button" class="demo-move" data-demo-action="move" ${state.distance <= -50 ? "disabled" : ""}>Move +10 m <span>→</span></button><button type="button" data-demo-action="stop">${state.stopped ? "Resume" : "Stop"}</button><button type="button" data-demo-action="signal" ${state.step !== 1 ? "disabled" : ""}>Green light</button><button type="button" data-demo-action="reset">Reset</button></div>`;
+  const stage = ["Approach", "Red signal", "Conflict zone", "Post crossing"][state.step];
+  const location = state.step === 3 ? "Past the junction" : state.distance >= 0 ? `${state.distance} m to stop line` : `${Math.abs(state.distance)} m beyond stop line`;
+  const html = `<div class="demo-head"><span>SIMULATION CONTROLS</span><span class="demo-stage">${stage}</span></div><div class="demo-location">${location} <span>· ${state.stopped ? "Stopped" : "Moving"}</span></div><div class="demo-actions"><button type="button" class="demo-move" data-demo-action="move" ${state.step === 1 || state.step === 3 ? "disabled" : ""}>Advance 10 m <span>→</span></button><button type="button" data-demo-action="stop">${state.stopped ? "Resume" : "Stop"}</button><button type="button" data-demo-action="signal" ${state.step !== 1 ? "disabled" : ""}>Show green (demo)</button><button type="button" data-demo-action="accuracy" aria-pressed="${state.lowAccuracy}">${state.lowAccuracy ? "Restore AR" : "Low accuracy"}</button><button type="button" data-demo-action="reset">Reset journey</button></div><p class="demo-note">Scenes and signals are simulated. No live road data.</p>`;
   $("desktop-demo-console").innerHTML = html;
   $("mobile-demo-console").innerHTML = html;
 }
 function renderReportPage() {
-  const available = state.distance <= -20;
-  $("report-entry-action").hidden = !available || state.reportOpen;
+  $("report-entry-action").hidden = true;
   const page = $("report-page");
   page.hidden = !state.reportOpen;
   if (!state.reportOpen) return;
@@ -763,9 +730,9 @@ function renderReportPage() {
     ${state.reportSubmitted ? `<div class="report-form report-success" role="status"><strong>Report saved</strong><p>${escapeHtml(region?.label || "Conflict zone")} will appear as a steady yellow warning in the map and AR views on the next run.</p><button type="button" id="report-replay">Run this journey again</button></div>` : region ? `<form id="report-form" class="report-form"><span class="report-form-kicker">SELECTED AREA</span><h3>${escapeHtml(region.label)}</h3><label for="report-description">Briefly describe what happened</label><textarea id="report-description" name="description" maxlength="240" rows="3" placeholder="For example: a turning car passed close to the bike crossing" required>${escapeHtml(state.reportDraft || reports[region.id]?.description || "")}</textarea><button type="submit">Submit report</button></form>` : `<div class="report-prompt">Select one of the highlighted areas above to describe what happened.</div>`}`;
 }
 function openReport() {
-  if (state.distance > -20) return;
+  if (state.step !== 3 || !state.stopped) return;
   state.reportOpen = true;
-  state.reportSelected = null;
+  state.reportSelected = state.persona === "rider" ? "crossing" : "exit";
   state.reportDraft = "";
   state.reportSubmitted = false;
   render();
@@ -789,7 +756,10 @@ function render() {
     "desktop-title",
     driver ? "Driver junction simulator" : "Scooter junction simulator",
   );
-  setText("view-label", item.view);
+  setText("view-label", state.lowAccuracy && state.step < 3 ? "MAP GUIDANCE · AR UNAVAILABLE" : item.view);
+  const status = $("scene-status");
+  status.hidden = !state.lowAccuracy || state.step === 3;
+  status.textContent = state.lowAccuracy ? "Alignment uncertain. Follow real signs and road markings." : "";
   setText("maneuver-icon", item.icon);
   setText("maneuver-title", item.title);
   renderGuidance(item, driver);
@@ -804,99 +774,76 @@ function formatApproachDistance() {
   return `${Math.abs(state.distance)} m beyond`;
 }
 function renderGuidance(item, driver) {
-  let distance = item.distance,
-    advisory = item.advisory,
-    advisoryType = item.advisoryType,
-    primary = item.action,
-    secondary = "";
+  let title, distance, advisory, advisoryType = "", primary, secondary = "";
   if (state.step === 0) {
-    distance = formatApproachDistance();
-    if (driver) {
-      primary = "Check lane";
-      advisory = nearStopLine()
-        ? riskMessage()
-        : state.lane === "right"
-          ? "Right-turn lane selected. The solid line separates you from the bike lane."
-          : state.lane
-            ? "Lane choice differs from the right-turn route. Check the highlighted solid boundary."
-            : "Check the through, right-turn, and bike lanes before the junction.";
-      advisoryType = state.lane && state.lane !== "right" ? "danger" : "";
-    } else {
-      primary = "Open AR";
-      advisory = nearStopLine()
-        ? riskMessage()
-        : "Open AR while moving to see the labeled lanes and solid boundaries ahead.";
-    }
+    title = driver ? "Use right-turn lane" : "Continue straight";
+    distance = `${state.distance} m ahead`;
+    advisory = driver
+      ? "Stay in your current lane. Watch the stop line."
+      : "Use AR to help you understand the space and markings better.";
+    primary = driver ? "Next scene (demo)" : "Open AR";
   } else if (state.step === 1) {
-    distance = state.distance > 0 ? `${state.distance} m to line` : state.distance === 0 ? "At stop line" : "Past stop line";
-    primary = "";
-    advisory = nearStopLine()
-      ? riskMessage()
-      : driver
-        ? "Red signal ahead. Check the highlighted stop line and crosswalk."
-        : "Red signal ahead. Check the highlighted stop line.";
-    advisoryType = nearStopLine() ? "danger" : "alert";
-    if (state.redCrossed) {
-      setText("maneuver-title", "Stop line crossed");
-    }
-  } else {
-    distance = "Occupied";
-    primary = driver ? "Continue driving" : "Continue riding";
+    title = "Red light ahead";
+    distance = "10 m to line";
+    advisory = "Red light · 10 m to the stop line. Slow down and check the signal.";
+    advisoryType = "danger";
+    primary = "Wait for green signal";
+  } else if (state.step === 2) {
+    title = "Slow and yield";
+    distance = "Conflict ahead";
+    advisory = driver
+      ? "Possible crossing conflict. Slow; yield if needed."
+      : "Possible turning-vehicle conflict. Slow and yield if needed.";
+    advisoryType = "danger";
+    primary = "Next scene (demo)";
     secondary = "Yield";
-    advisory = nearConflict()
-      ? riskMessage()
-      : driver
-        ? "Pedestrian is using the exit crosswalk. Check before turning."
-        : "Turning traffic is crossing the bike route. Check ahead.";
-    advisoryType = nearConflict() ? "danger" : "";
-    if (!driver && state.distance <= -22) {
-      setText("maneuver-title", "Stay in bike lane");
-    }
-    if (driver && state.distance <= -20) {
-      setText("maneuver-title", "Stay in exit lane");
-    }
+  } else {
+    title = "Intersection crossed";
+    distance = driver ? "Next: Right turn 50 m" : "Next: Keep straight 150 m";
+    advisory = "Intersection behind you. Report once safely stopped.";
+    primary = "Report a conflict zone";
   }
+  if (state.lowAccuracy && state.step < 3) {
+    advisory = "AR alignment is uncertain. Use the map and follow physical signs and road markings.";
+    advisoryType = "danger";
+  }
+  setText("maneuver-title", title);
   setText("distance", distance);
   setText("advisory-text", advisory);
   $("advisory").className = `advisory ${advisoryType}`;
   const primaryButton = $("primary-button");
-  primaryButton.hidden = !primary;
-  primaryButton.innerHTML = primary ? `${primary}<span>↗</span>` : "";
+  primaryButton.className = `primary-button${state.step === 1 ? " signal-action" : ""}${state.step === 3 ? " report-action" : ""}`;
+  primaryButton.innerHTML = `${primary}<span>${state.step === 1 ? "→" : "↗"}</span>`;
+  primaryButton.disabled = !state.stopped;
   const secondaryButton = $("secondary-button");
   secondaryButton.hidden = !secondary;
   secondaryButton.textContent = secondary;
-  $("sheet-actions").hidden = !primary && !secondary;
-  const laneRow = $("choice-row");
-  laneRow.hidden = !(driver && state.step === 0);
-  if (!laneRow.hidden)
-    laneRow.innerHTML = [
-      ["left", "Left"],
-      ["right", "Right"],
-      ["bike", "Bike"],
-    ]
-      .map(
-        ([key, label]) =>
-          `<button class="lane-choice ${state.lane === key ? "selected" : ""}" data-lane="${key}" aria-pressed="${state.lane === key}">${label}</button>`,
-      )
-      .join("");
+  secondaryButton.disabled = !state.stopped;
+  $("sheet-actions").hidden = false;
+  $("choice-row").hidden = true;
 }
 function renderScene(item, driver) {
-  $("scene-art").innerHTML = art[item.art]();
-  $("scene-art").style.transform = "none";
+  const mapFallback = state.lowAccuracy && state.step < 3;
+  $("scene-art").innerHTML = mapFallback
+    ? driver ? driverFallbackMap() : mapArt()
+    : art[item.art]();
   const stopRisk = nearStopLine();
   const conflictRisk = nearConflict();
   $("scene").classList.toggle("stop-risk", stopRisk);
   $("scene").classList.toggle("conflict-risk", conflictRisk);
+  $("scene").classList.toggle("low-accuracy", mapFallback);
   $("scene")
     .closest(".phone")
     .classList.toggle("risk-active", stopRisk || conflictRisk);
-  $("scene-overlays").innerHTML = (driver
+  $("scene-overlays").innerHTML = mapFallback
+    ? '<span class="fallback-callout">Map guidance only · check the road</span>'
+    : (driver
     ? driverOverlays()
     : state.step > 0
       ? riderOverlays()
-      : riderMapOverlays()) + reportedNotice();
-  $("back-button").disabled = state.step === 0;
-  $("back-button").style.opacity = state.step === 0 ? ".35" : "1";
+      : "") + reportedNotice();
+  $("back-button").disabled = state.step === 0 || !state.stopped;
+  $("back-button").style.opacity = state.step === 0 || !state.stopped ? ".35" : "1";
 }
 function renderSheet() {
   const rider = state.persona === "rider";
@@ -906,7 +853,6 @@ function renderSheet() {
   $("sheet-drag-area").setAttribute("aria-label", expanded ? "Collapse guidance" : "Expand guidance");
   $("sheet-drag-area").tabIndex = rider ? 0 : -1;
   $("sheet-details").inert = rider && !expanded;
-  $("sheet-details").setAttribute("aria-hidden", String(rider && !expanded));
 }
 const sheetDragArea = $("sheet-drag-area");
 const bottomSheet = $("bottom-sheet");
@@ -956,16 +902,24 @@ sheetDragArea.addEventListener("keydown", (event) => {
   renderSheet();
 });
 $("primary-button").addEventListener("click", actionPrimary);
+$("secondary-button").addEventListener("click", actionSecondary);
 document.addEventListener("click", (e) => {
   const button = e.target.closest("[data-demo-action]");
   if (!button) return;
   const action = button.dataset.demoAction;
   if (action === "move") demoMove();
   if (action === "stop") demoStop();
-  if (action === "signal" && state.step === 1) enterStep(2);
+  if (action === "signal" && state.step === 1) {
+    if (state.stopped) enterStep(2);
+    else showFeedback("Stop the simulation before changing the signal.", "danger");
+  }
+  if (action === "accuracy") {
+    state.lowAccuracy = !state.lowAccuracy;
+    render();
+    showFeedback(state.lowAccuracy ? "AR alignment uncertain. Map guidance is shown." : "AR demo view restored.", state.lowAccuracy ? "danger" : "success");
+  }
   if (action === "reset") resetJourney();
 });
-$("secondary-button").addEventListener("click", actionSecondary);
 $("back-button").addEventListener("click", () => {
   if (state.step > 0) enterStep(state.step - 1);
 });
@@ -979,15 +933,13 @@ $("choice-row").addEventListener("click", (e) => {
       "Right-turn lane selected. Continue toward the signal.",
       "success",
     );
-  else {
-    state.errors++;
+  else
     showFeedback(
       state.lane === "bike"
         ? "The bike lane is for riders. Choose the right-turn lane."
         : "The left lane does not serve this right turn.",
       "danger",
     );
-  }
 });
 $("scene-overlays").addEventListener("click", (e) => {
   const b = e.target.closest("[data-hint]");
