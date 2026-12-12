@@ -1552,3 +1552,245 @@ body:not(.driver-mode) .bottom-sheet:has(.signal-action) .sheet-actions { margin
     font-size: 10px;
   }
 }
+
+/* D4 refinements: safety-first conflict hierarchy, report confirmation/undo, and overlay legend. */
+.app-top > .legend-button {
+  left: auto;
+  right: 13px;
+  color: var(--gray-500);
+}
+.app-top > .legend-button:hover,
+.app-top > .legend-button[aria-expanded="true"] {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+.primary-button.yield-action,
+.driver-mode .primary-button.yield-action {
+  background: var(--red);
+  color: var(--white);
+}
+.primary-button.yield-action:hover,
+.driver-mode .primary-button.yield-action:hover {
+  background: var(--red-dark);
+}
+.yield-badge {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--white) 24%, transparent);
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+}
+.next-button.demo-skip-button {
+  border-color: var(--gray-300);
+  color: var(--gray-500);
+  font-weight: 700;
+  min-width: 74px;
+}
+.next-button.demo-skip-button:hover {
+  background: var(--gray-100);
+  color: var(--black);
+}
+.driver-mode .next-button.demo-skip-button {
+  border-color: var(--gray-500);
+  color: var(--gray-300);
+  background: transparent;
+  min-width: 72px;
+}
+.driver-mode .next-button.demo-skip-button:hover {
+  background: var(--gray-700);
+  color: var(--white);
+}
+.report-confirm-quote {
+  margin: 0 0 6px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--gray-100);
+  border: 1px solid var(--gray-300);
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--black);
+  word-break: break-word;
+}
+.report-confirm-hint {
+  margin: 0 0 8px;
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--gray-500);
+}
+.report-confirm-actions,
+.report-recovery-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.report-confirm-actions button,
+.report-recovery-actions button {
+  margin-top: 0;
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  font-size: 10.5px;
+}
+.report-form .report-secondary-btn {
+  background: var(--white);
+  color: var(--black);
+  border: 1px solid var(--gray-300);
+}
+.report-form .report-secondary-btn:hover {
+  background: var(--gray-100);
+}
+.report-form .report-undo-btn {
+  color: var(--red-dark);
+  border-color: color-mix(in srgb, var(--red) 45%, var(--gray-300));
+  background: var(--red-soft);
+}
+.report-form .report-undo-btn:hover {
+  background: color-mix(in srgb, var(--red-soft) 75%, var(--red) 25%);
+}
+.report-undo-notice {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--blue-soft);
+  border: 1px solid color-mix(in srgb, var(--blue) 40%, transparent);
+  color: var(--blue-dark);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.legend-backdrop {
+  position: absolute;
+  inset: 56px 0 0;
+  z-index: 35;
+  background: color-mix(in srgb, var(--black) 52%, transparent);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 14px;
+  overflow: auto;
+}
+.driver-mode .legend-backdrop {
+  top: 54px;
+  align-items: center;
+}
+.legend-backdrop[hidden] {
+  display: none;
+}
+.legend-card {
+  width: 100%;
+  max-width: 340px;
+  background: var(--white);
+  color: var(--black);
+  border: 1px solid var(--gray-300);
+  border-radius: 14px;
+  padding: 13px 14px;
+  box-shadow: var(--shadow-lg);
+}
+.driver-mode .legend-card {
+  max-width: 440px;
+}
+.legend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.legend-head h3 {
+  margin: 0;
+  font-family: Manrope, sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+.legend-close {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--gray-300);
+  border-radius: 8px;
+  background: var(--gray-100);
+  color: var(--black);
+  font-size: 17px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.legend-close:hover {
+  background: var(--gray-300);
+}
+.legend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.driver-mode .legend-list {
+  grid-template-columns: 1fr 1fr;
+  gap: 9px 12px;
+}
+.legend-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.legend-list strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.legend-list span {
+  display: block;
+  font-size: 10px;
+  color: var(--gray-500);
+  line-height: 1.3;
+  margin-top: 1px;
+}
+.legend-swatch {
+  width: 24px;
+  height: 18px;
+  border-radius: 5px;
+  flex: none;
+  margin-top: 1px;
+  display: grid;
+  place-items: center;
+}
+.swatch-blue {
+  background: color-mix(in srgb, var(--blue) 32%, var(--white));
+  border: 2px solid var(--blue);
+}
+.swatch-red {
+  background: color-mix(in srgb, var(--red) 35%, var(--white));
+  border: 2px solid var(--red);
+}
+.swatch-yellow {
+  background: #ffcf43;
+  border: 2px solid var(--yellow);
+}
+.swatch-sim {
+  background: var(--red-soft);
+  border: 1.5px solid var(--red);
+  color: var(--red-dark);
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+}
+.legend-note {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--gray-300);
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--gray-500);
+}
+@media (max-width: 700px) {
+  .legend-backdrop {
+    top: 55px;
+  }
+  .driver-mode .legend-list {
+    grid-template-columns: 1fr;
+  }
+}

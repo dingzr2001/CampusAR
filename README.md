@@ -28,4 +28,4 @@ When changing `script.js` or `styles.css`, update the `?v=` value on their links
 
 ## Conflict zone reports
 
-After the post-crossing scene, choose **Report a conflict zone** while stopped. Select one of the three areas on the junction map, enter a short description, and submit. **Run this journey again** shows the saved area in steady yellow on the map and photo scenes. Reports are stored only in that browser's `localStorage`; this static prototype has no server or cross-device sync.
+After the post-crossing scene, choose **Report a conflict zone** while stopped. Select one of the three areas on the junction map, enter a short description, review the highlighted zone on the confirmation step, and save. After saving, you can edit the report, undo the submission, or choose **Run this journey again** to see the saved area in steady yellow on the map and photo scenes. Reports are stored only in that browser's `localStorage`; this static prototype has no server or cross-device sync. Use the `?` icon in the top bar at any time to view the overlay and simulation legend.

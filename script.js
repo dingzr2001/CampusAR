@@ -73,7 +73,11 @@ function createJourneyState(persona) {
     reportOpen: false,
     reportSelected: null,
     reportDraft: "",
+    reportConfirming: false,
     reportSubmitted: false,
+    reportPrevious: null,
+    reportUndoNotice: false,
+    legendOpen: false,
   };
 }
 const initialPersona = new URLSearchParams(location.search).get("journey") === "driver" ? "driver" : "rider";
@@ -785,6 +789,7 @@ function enterStep(step) {
   if (step === 2) state.distance = -10;
   if (step === 3) state.distance = -30;
   if (step > 0) state.arEnabled = true;
+  state.yielded = false;
   state.stopped = true;
   state.sheetExpanded = true;
   state.sheetAutoOpened = true;
@@ -801,13 +806,20 @@ function actionPrimary() {
   }
   if (state.step === 0) return enterStep(1);
   if (state.step === 1) return enterStep(2);
-  if (state.step === 2) return enterStep(3);
+  if (state.step === 2) {
+    if (!state.yielded) {
+      state.yielded = true;
+      render();
+      showFeedback("Yielding — wait for the crossing to clear and check real traffic.", "success");
+      return;
+    }
+    return enterStep(3);
+  }
   if (state.step === 3) openReport();
 }
 function actionSecondary() {
   if (state.step !== 2 || !state.stopped) return;
-  state.yielded = true;
-  showFeedback("Wait for the crossing to clear. Follow the real road conditions.", "success");
+  enterStep(3);
 }
 function demoMove() {
   if (state.step === 1) {
@@ -837,28 +849,55 @@ function renderDemoControls() {
   $("desktop-demo-console").innerHTML = html;
   $("mobile-demo-console").innerHTML = html;
 }
+function saveReportsStorage() {
+  try { localStorage.setItem(REPORT_STORAGE_KEY, JSON.stringify(reports)); } catch (_) {}
+}
 function renderReportPage() {
   $("report-entry-action").hidden = true;
   const page = $("report-page");
   page.hidden = !state.reportOpen;
   if (!state.reportOpen) return;
   const region = reportRegions.find((candidate) => candidate.id === state.reportSelected);
-  const draft = page.querySelector("#report-description")?.value || "";
-  if (draft) state.reportDraft = draft;
+  const draft = page.querySelector("#report-description")?.value;
+  if (typeof draft === "string") state.reportDraft = draft;
+  let cardHtml = `<div class="report-prompt">Select one of the highlighted areas above to describe what happened.</div>`;
+  if (state.reportSubmitted && region) {
+    cardHtml = `<div class="report-form report-success" role="status"><strong>Report saved</strong><p>${escapeHtml(region.label)} will appear as a steady yellow warning in the map and AR views on the next run.</p><button type="button" id="report-replay">Run this journey again</button><div class="report-recovery-actions"><button type="button" class="report-secondary-btn" id="report-edit">Edit report</button><button type="button" class="report-secondary-btn report-undo-btn" id="report-undo">Undo submission</button></div></div>`;
+  } else if (state.reportConfirming && region) {
+    cardHtml = `<div class="report-form report-confirm" role="region" aria-label="Confirm conflict zone report"><span class="report-form-kicker">CONFIRM REPORT</span><h3>${escapeHtml(region.label)}</h3><p class="report-confirm-quote">“${escapeHtml(state.reportDraft)}”</p><p class="report-confirm-hint">Verify the highlighted zone on the map before saving.</p><div class="report-confirm-actions"><button type="button" class="report-secondary-btn" id="report-back-edit">Edit / Re-select</button><button type="button" id="report-confirm-save">Confirm &amp; save</button></div></div>`;
+  } else if (region) {
+    cardHtml = `<form id="report-form" class="report-form">${state.reportUndoNotice ? `<div class="report-undo-notice" role="status">Submission undone. You can edit this zone or choose another area.</div>` : ""}<span class="report-form-kicker">SELECTED AREA</span><h3>${escapeHtml(region.label)}</h3><label for="report-description">Briefly describe what happened</label><textarea id="report-description" name="description" maxlength="240" rows="3" placeholder="For example: a turning car passed close to the bike crossing" required>${escapeHtml(state.reportDraft || "")}</textarea><button type="submit">Review report</button></form>`;
+  }
   page.innerHTML = `<div class="report-header"><button type="button" id="report-close" aria-label="Back to journey">←</button><div><span>JUNCTION REVIEW</span><h2>Report a conflict zone</h2></div></div>
     <p class="report-intro">Tap an area below to recall and report a conflict.</p>
     <div class="report-map" id="report-map">${mapArt(true)}</div>
     <div class="report-legend"><span><i class="report-legend-dot"></i> Possible conflict area</span><span><i class="report-legend-dot submitted"></i> Reported</span></div>
-    ${state.reportSubmitted ? `<div class="report-form report-success" role="status"><strong>Report saved</strong><p>${escapeHtml(region?.label || "Conflict zone")} will appear as a steady yellow warning in the map and AR views on the next run.</p><button type="button" id="report-replay">Run this journey again</button></div>` : region ? `<form id="report-form" class="report-form"><span class="report-form-kicker">SELECTED AREA</span><h3>${escapeHtml(region.label)}</h3><label for="report-description">Briefly describe what happened</label><textarea id="report-description" name="description" maxlength="240" rows="3" placeholder="For example: a turning car passed close to the bike crossing" required>${escapeHtml(state.reportDraft || "")}</textarea><button type="submit">Submit report</button></form>` : `<div class="report-prompt">Select one of the highlighted areas above to describe what happened.</div>`}`;
+    ${cardHtml}`;
 }
 function openReport() {
   if (state.step !== 3 || !state.stopped) return;
   state.reportOpen = true;
   state.reportSelected = state.persona === "rider" ? "crossing" : "exit";
-  state.reportDraft = "";
+  state.reportDraft = reports[state.reportSelected]?.description || "";
+  state.reportConfirming = false;
   state.reportSubmitted = false;
+  state.reportPrevious = null;
+  state.reportUndoNotice = false;
   render();
   $("report-close")?.focus();
+}
+function setLegendOpen(open) {
+  state.legendOpen = open;
+  renderLegend();
+  if (open) $("legend-close")?.focus();
+  else $("legend-button")?.focus();
+}
+function renderLegend() {
+  const panel = $("legend-panel");
+  const button = $("legend-button");
+  if (!panel || !button) return;
+  panel.hidden = !state.legendOpen;
+  button.setAttribute("aria-expanded", String(state.legendOpen));
 }
 function render() {
   const item = journeys[state.persona][state.step];
@@ -893,6 +932,7 @@ function render() {
   renderScene(item, driver);
   renderDemoControls();
   renderReportPage();
+  renderLegend();
   renderFeedback();
 }
 function formatApproachDistance() {
@@ -927,14 +967,23 @@ function renderGuidance(item, driver) {
     advisoryType = "danger";
     primary = "Wait for green signal";
   } else if (state.step === 2) {
-    title = "Slow and yield";
-    distance = "Conflict ahead";
-    advisory = driver
-      ? "Possible crossing conflict. Slow; yield if needed."
-      : "Possible turning-vehicle conflict. Slow and yield if needed.";
-    advisoryType = "danger";
-    primary = "Next scene (demo)";
-    secondary = "Yield";
+    if (state.yielded) {
+      title = "Check & proceed";
+      distance = "Yielding";
+      advisory = "Yielding acknowledged. Confirm the crossing is clear before moving.";
+      advisoryType = "";
+      primary = "Continue (demo)";
+      secondary = "";
+    } else {
+      title = "Slow and yield";
+      distance = "Conflict ahead";
+      advisory = driver
+        ? "Possible crossing conflict. Slow; yield if needed."
+        : "Possible turning-vehicle conflict. Slow and yield if needed.";
+      advisoryType = "danger";
+      primary = "Slow & yield";
+      secondary = "Next (demo)";
+    }
   } else {
     title = "Intersection crossed";
     distance = driver ? "Next: Right turn 50m" : "Next: Keep straight 150 m";
@@ -949,12 +998,16 @@ function renderGuidance(item, driver) {
   setText("distance", distance);
   setText("advisory-text", advisory);
   $("advisory").className = `advisory ${advisoryType}`;
+  const yieldPrimary = state.step === 2 && !state.yielded;
   const primaryButton = $("primary-button");
-  primaryButton.className = `primary-button${state.step === 1 ? " signal-action" : ""}${state.step === 3 ? " report-action" : ""}`;
-  primaryButton.innerHTML = `${primary}<span>${state.step === 1 || (state.step === 3 && driver) ? actionArrows.forward : actionArrows.next}</span>`;
+  primaryButton.className = `primary-button${state.step === 1 ? " signal-action" : ""}${state.step === 3 ? " report-action" : ""}${yieldPrimary ? " yield-action" : ""}`;
+  primaryButton.innerHTML = yieldPrimary
+    ? `${primary}<span class="yield-badge" aria-hidden="true">!</span>`
+    : `${primary}<span>${state.step === 1 || (state.step === 3 && driver) ? actionArrows.forward : actionArrows.next}</span>`;
   primaryButton.disabled = !state.stopped;
   const secondaryButton = $("secondary-button");
   secondaryButton.hidden = !secondary;
+  secondaryButton.className = `next-button${yieldPrimary ? " demo-skip-button" : ""}`;
   secondaryButton.textContent = secondary;
   secondaryButton.disabled = !state.stopped;
   $("sheet-actions").hidden = false;
@@ -1113,9 +1166,18 @@ document
     b.addEventListener("click", () => resetJourney(b.dataset.persona)),
   );
 $("report-entry-action").addEventListener("click", openReport);
+$("legend-button").addEventListener("click", () => setLegendOpen(!state.legendOpen));
+$("legend-close").addEventListener("click", () => setLegendOpen(false));
+$("legend-panel").addEventListener("click", (event) => {
+  if (event.target === $("legend-panel")) setLegendOpen(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && state.legendOpen) setLegendOpen(false);
+});
 $("report-page").addEventListener("click", (event) => {
   if (event.target.closest("#report-close")) {
     state.reportOpen = false;
+    state.reportConfirming = false;
     render();
     return;
   }
@@ -1123,11 +1185,57 @@ $("report-page").addEventListener("click", (event) => {
     resetJourney();
     return;
   }
+  if (event.target.closest("#report-back-edit")) {
+    state.reportConfirming = false;
+    renderReportPage();
+    $("report-description")?.focus();
+    return;
+  }
+  if (event.target.closest("#report-confirm-save")) {
+    const description = state.reportDraft.trim();
+    if (!description || !state.reportSelected) return;
+    const prev = reports[state.reportSelected];
+    state.reportPrevious = { id: state.reportSelected, entry: prev ? { ...prev } : null };
+    reports[state.reportSelected] = { description, reportedAt: new Date().toISOString() };
+    saveReportsStorage();
+    state.reportConfirming = false;
+    state.reportSubmitted = true;
+    renderReportPage();
+    return;
+  }
+  if (event.target.closest("#report-edit")) {
+    state.reportSubmitted = false;
+    state.reportConfirming = false;
+    state.reportUndoNotice = false;
+    state.reportDraft = reports[state.reportSelected]?.description || state.reportDraft;
+    renderReportPage();
+    $("report-description")?.focus();
+    return;
+  }
+  if (event.target.closest("#report-undo")) {
+    const prev = state.reportPrevious;
+    if (prev && prev.id === state.reportSelected) {
+      if (prev.entry) reports[prev.id] = prev.entry;
+      else delete reports[prev.id];
+      saveReportsStorage();
+    } else if (state.reportSelected) {
+      delete reports[state.reportSelected];
+      saveReportsStorage();
+    }
+    state.reportSubmitted = false;
+    state.reportConfirming = false;
+    state.reportPrevious = null;
+    state.reportUndoNotice = true;
+    renderReportPage();
+    return;
+  }
   const target = event.target.closest("[data-report-region]");
   if (!target) return;
   state.reportSelected = target.dataset.reportRegion;
-  state.reportDraft = "";
+  state.reportDraft = reports[state.reportSelected]?.description || "";
+  state.reportConfirming = false;
   state.reportSubmitted = false;
+  state.reportUndoNotice = false;
   renderReportPage();
   $("report-description")?.focus();
 });
@@ -1143,11 +1251,12 @@ $("report-page").addEventListener("submit", (event) => {
   event.preventDefault();
   const description = $("report-description").value.trim();
   if (!description || !state.reportSelected) return;
-  reports[state.reportSelected] = { description, reportedAt: new Date().toISOString() };
-  try { localStorage.setItem(REPORT_STORAGE_KEY, JSON.stringify(reports)); } catch (_) {}
-  state.reportSubmitted = true;
   state.reportDraft = description;
+  state.reportConfirming = true;
+  state.reportSubmitted = false;
+  state.reportUndoNotice = false;
   renderReportPage();
+  $("report-confirm-save")?.focus();
 });
 render();
 new ResizeObserver(placeOverlays).observe($("scene"));
